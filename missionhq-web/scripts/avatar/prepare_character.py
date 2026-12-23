@@ -459,31 +459,9 @@ def render_portrait(arm, meshes, mask, path):
     Renders <path>.png, head and shoulders in the idle pose on a transparent background, and <path>-regions.png, the
     same view of the colour mask, so the app can recolour the still without WebGL.
     """
+    portrait_scene(arm, meshes)
     scene = bpy.context.scene
-    scene.frame_set(0)
-    bpy.context.view_layer.update()
-    top, centre, side = portrait_frame(arm, meshes)
-
-    cam = bpy.data.objects.new("portrait_camera", bpy.data.cameras.new("portrait_camera"))
-    scene.collection.objects.link(cam)
-    cam.data.type, cam.data.ortho_scale = "ORTHO", side
-    cam.location, cam.rotation_euler = (centre, -10, top - side / 2), (np.pi / 2, 0, 0)
-    scene.camera = cam
-    sun = bpy.data.objects.new("portrait_sun", bpy.data.lights.new("portrait_sun", "SUN"))
-    scene.collection.objects.link(sun)
-    sun.data.energy, sun.data.angle, sun.rotation_euler = 2.5, 0.3, (np.radians(50), 0, np.radians(30))
-    world = scene.world = bpy.data.worlds.new("portrait_world")
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (1, 1, 1, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.8
-
-    render = scene.render
-    render.engine, render.film_transparent = "CYCLES", True
-    render.resolution_x = render.resolution_y = PORTRAIT_SIZE
-    render.resolution_percentage = 100
-    render.image_settings.file_format, render.image_settings.color_mode = "PNG", "RGBA"
-    scene.cycles.device, scene.cycles.samples, scene.cycles.use_denoising = "CPU", 128, False
-    scene.view_settings.view_transform = "Standard"
+    render, world = scene.render, scene.world
     render.filepath = path + ".png"
     bpy.ops.render.render(write_still=True)
 
@@ -509,6 +487,35 @@ def render_portrait(arm, meshes, mask, path):
         render.filepath = path + "-regions.png"
         bpy.ops.render.render(write_still=True)
     return path
+
+
+def portrait_scene(arm, meshes):
+    """Camera, light and render settings for the portrait. make_gear.py uses them too, so gear lines up with it."""
+    scene = bpy.context.scene
+    scene.frame_set(0)
+    bpy.context.view_layer.update()
+    top, centre, side = portrait_frame(arm, meshes)
+
+    cam = bpy.data.objects.new("portrait_camera", bpy.data.cameras.new("portrait_camera"))
+    scene.collection.objects.link(cam)
+    cam.data.type, cam.data.ortho_scale = "ORTHO", side
+    cam.location, cam.rotation_euler = (centre, -10, top - side / 2), (np.pi / 2, 0, 0)
+    scene.camera = cam
+    sun = bpy.data.objects.new("portrait_sun", bpy.data.lights.new("portrait_sun", "SUN"))
+    scene.collection.objects.link(sun)
+    sun.data.energy, sun.data.angle, sun.rotation_euler = 2.5, 0.3, (np.radians(50), 0, np.radians(30))
+    world = scene.world = bpy.data.worlds.new("portrait_world")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (1, 1, 1, 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.8
+
+    render = scene.render
+    render.engine, render.film_transparent = "CYCLES", True
+    render.resolution_x = render.resolution_y = PORTRAIT_SIZE
+    render.resolution_percentage = 100
+    render.image_settings.file_format, render.image_settings.color_mode = "PNG", "RGBA"
+    scene.cycles.device, scene.cycles.samples, scene.cycles.use_denoising = "CPU", 128, False
+    scene.view_settings.view_transform = "Standard"
 
 
 def portrait_frame(arm, meshes):
@@ -564,4 +571,5 @@ def report(args, glb, meshes, clips, sockets, mask, portrait):
     print(f"\nmanifest  export const {const}: CharacterManifest = {{ id: '{args.id}', name: '{name}', url: 'avatars/3d/{args.id}.glb'{mask_part} }};")
 
 
-main()
+if __name__ == "__main__":
+    main()

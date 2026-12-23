@@ -1,8 +1,8 @@
 # Avatar 3D assets: the export contract
 
 What a character `.glb` must contain for `AvatarStage` to pick everything up with no per-character code.
-Check a fresh export at `/avatar-lab` → "Try your own model": every move, colour row and gear button the lab
-enables is something it found in the file.
+Check a fresh export at `/avatar-lab` → "Try your own model": every move and colour row the lab shows is something it
+found in the file.
 
 ## From Meshy in one command
 
@@ -15,7 +15,7 @@ enables is something it found in the file.
 ```
 
 It writes `<id>.glb`, `<id>-regions.png` and the portrait pair (below) to `public/avatars/3d`, a `.blend` to `Documents\MissionHQ avatars`, and prints what it
-chose: which Meshy clip became each move, where the sockets went, which colours became regions, and a manifest line
+chose: which Meshy clip became each move, where the sockets went (see Gear), which colours became regions, and a manifest line
 to paste into `character-manifest.ts`. Pin anything it guessed wrong and run it again:
 `--clip celebrate=Backflip`, `--region trim=#f2670f`, `--nudge head=up:0.02,scale:1.2`.
 The settings each character was made with, for re-running it (its `--id` is the file name):
@@ -69,26 +69,33 @@ greys. Anything that should never change colour uses other material names.
 Every screen but the locker shows a still, so it needs no WebGL: `<id>-portrait.png` (320×320, transparent, top of the
 head or hat down to the chest, idle pose) and `<id>-portrait-regions.png`, the colour mask seen from the same camera.
 The app recolours it on a 2D canvas (`portrait.ts`). The script renders both; the locker's picker uses the portrait too.
-Once the files are in, add the printed manifest line and put the character in `PLAYABLE`.
+Once the files are in, add the printed manifest line, put the character in `PLAYABLE`, and make its gear (below).
 
-## Sockets (where gear attaches)
+## Gear
 
-Add an **Empty** for each, parented to the right bone (Ctrl+P → Bone), named exactly:
+`scripts/avatar/make_gear.py` models all the shop gear in code and fits it to each character, so it costs no Meshy
+credits. Run it (every character by default, or `--id wizard`) after changing an item, and **whenever a character's
+`.glb` is exported again**:
 
-| Empty | Parent bone | Origin goes… |
-|---|---|---|
-| `socket_head` | head | on top of the head, where a hat's brim sits |
-| `socket_face` | head | in front of the eyes, where glasses sit |
-| `socket_back` | spine/chest | on the back surface, between the shoulder blades |
-| `socket_hand` | right hand | in the palm, where a held item's grip sits |
+```
+blender --background --factory-startup --python scripts/avatar/make_gear.py -- --id wizard
+```
 
-Rotate the empty so its local +Y points "up" for the gear (out of the head, along a held item) and +Z points forward.
-Scale the empty to fit: gear is modelled for a standard head, so a big-headed character gets `socket_head` scaled
-up, a small one scaled down. That per-character scale is how one hat fits every body.
-The stage resizes the whole model to 2 units tall, sockets included, so an empty's world scale in Blender is
-(character height ÷ 2) × fit: on the 1.7 m space explorer that's 0.85 × 0.6 for the head.
+It needs no Blender install: `pip install bpy` and run it with that Python also works. One character takes about two
+minutes, nearly all of it pictures; `--no-pictures` skips those while you work on a shape.
 
-## Gear file (later)
+| File | What it is |
+|---|---|
+| `<id>-gear.glb` | Every item, one node each, named `<slot>_<assetKey>` like the kid's slots, skinned to the character's bones. The stage loads it the first time something is worn (`gear-rack.ts`) |
+| `gear/<id>/<item>.webp` | The item as the portrait camera sees it, for the stills. `-tint` marks the part that takes a colour |
+| `gear/<id>/bare.webp` | The portrait without whatever would poke through a closed hat |
 
-Same units as the stage (character = 2 units tall), origin at the attach point, +Y up, +Z forward.
-The spike uses primitive placeholders (`accessories.ts`) built to the same rule.
+- **Colour**: materials named `tint…` take the kid's trim colour, or the item's own colour while trim is original.
+- **Closed hats** (cap, beanie, helmet) hide the hair above the brim, topknots, antennas and the wizard's own hat. The gear
+  file lists which of the character's triangles those are, which is why a new character export needs new gear.
+- **New item**: add a builder function and put it in `GEAR` in the script (and `TINTS`, if part of it takes a colour), add it
+  to `GEAR` in `gear.ts`, draw its classic version in `avatar-parts.ts`, and add the shop row in a Flyway migration.
+- **New character**: add its face measurements to `FACES` in the script, then set `gear: true` in its manifest.
+
+Eye height and spacing are measured by hand in `FACES`, relative to the `socket_face` empty in the character file. The app
+itself no longer uses the `socket_…` empties.

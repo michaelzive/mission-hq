@@ -3,6 +3,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 import { AvatarView, THEMES, ThemeCode } from 'shared';
 import { ThemeService } from '../core/theme.service';
 import { playable } from './avatar3d/character-manifest';
+import { wornGear } from './avatar3d/gear';
 import { characterPortrait } from './avatar3d/portrait';
 import { part } from './avatar-parts';
 
@@ -31,8 +32,8 @@ export class AvatarComponent {
 
   constructor() {
     effect(onCleanup => {
-      const look = this.avatar()?.look, character = playable(look?.character);
-      const made = character && look ? characterPortrait(character, look, this.colours()) : null;
+      const avatar = this.avatar(), look = avatar?.look, character = playable(look?.character);
+      const made = character && look ? characterPortrait(character, look, this.colours(), wornGear(avatar!.slots)) : null;
       if (!made) { this.portrait.set(null); return; }
       this.portrait.update(p => p ?? undefined);
       let current = true;

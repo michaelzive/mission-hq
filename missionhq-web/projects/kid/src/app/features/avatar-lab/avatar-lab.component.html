@@ -39,9 +39,9 @@
 
     <label>Gear</label>
     <div class="row">
-      @for (a of accessories; track a.id) {
-        <button class="opt" [class.on]="gear()[a.socket] === a.id" [disabled]="!caps().sockets.includes(a.socket)" (click)="toggleGear(a)">
-          {{ a.name }} <small>{{ a.socket }}</small>
+      @for (g of gear; track g.id) {
+        <button class="opt" [class.on]="worn().includes(g)" [disabled]="!caps().gear" (click)="toggleGear(g)">
+          {{ g.name }} <small>{{ g.slot }}</small>
         </button>
       }
     </div>
