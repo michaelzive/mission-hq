@@ -35,6 +35,8 @@ export interface CharacterManifest {
    * for characters whose colours are baked into one texture (see ASSETS.md). Takes the place of region_* materials.
    */
   regionMask?: string;
+  /** Head-and-shoulders still for every screen but the locker, with its own colour mask (see ASSETS.md). */
+  portrait?: { url: string; regionMask?: string };
   clips?: Partial<Record<Clip, string>>;
   regions?: Partial<Record<Region, string>>;
   sockets?: Partial<Record<SocketName, SocketSpec>>;
@@ -46,6 +48,7 @@ export const STAGE_HEIGHT = 2;
 /** First Meshy character, authored to ASSETS.md. Meshy bakes every colour into one texture, so its regions come from a mask. */
 export const SPACE_EXPLORER: CharacterManifest = {
   id: 'space-explorer', name: 'Space explorer', url: 'avatars/3d/space-explorer.glb', regionMask: 'avatars/3d/space-explorer-regions.png',
+  portrait: { url: 'avatars/3d/space-explorer-portrait.png', regionMask: 'avatars/3d/space-explorer-portrait-regions.png' },
 };
 
 /** three.js's RobotExpressive (Tomás Laulhé / Quaternius, CC0): a rigged, animated humanoid to build against until the first Meshy character exists. */
@@ -66,6 +69,9 @@ export const STAND_IN: CharacterManifest = {
 
 /** What kids can pick in the locker. Add a character here once its files are in public/avatars/3d. */
 export const PLAYABLE: CharacterManifest[] = [SPACE_EXPLORER];
+
+/** null for no character, or for one this version of the app doesn't have yet. */
+export function playable(id: string | null | undefined): CharacterManifest | null { return PLAYABLE.find(c => c.id === id) ?? null; }
 
 /** Everything the avatar lab can show. */
 export const CHARACTERS: CharacterManifest[] = [...PLAYABLE, STAND_IN];

@@ -14,7 +14,7 @@ enables is something it found in the file.
   --python scripts/avatar/prepare_character.py -- --src %USERPROFILE%\Downloads\Meshy_AI_knight.glb --id knight
 ```
 
-It writes `<id>.glb` and `<id>-regions.png` here, a `.blend` to `Documents\MissionHQ avatars`, and prints what it
+It writes `<id>.glb`, `<id>-regions.png` and the portrait pair (below) to `public/avatars/3d`, a `.blend` to `Documents\MissionHQ avatars`, and prints what it
 chose: which Meshy clip became each move, where the sockets went, which colours became regions, and a manifest line
 to paste into `character-manifest.ts`. Pin anything it guessed wrong and run it again:
 `--clip celebrate=Backflip`, `--region trim=#f2670f`, `--nudge head=up:0.02,scale:1.2`.
@@ -50,6 +50,13 @@ charcoal → accent) and blanking every face the Head bone moves.
 **Region materials (hand-made characters).** Name up to three materials `region_main`, `region_trim`,
 `region_accent`. The kid's colour **multiplies** the material's base colour/texture, so paint those areas in light
 greys. Anything that should never change colour uses other material names.
+
+## Portrait
+
+Every screen but the locker shows a still, so it needs no WebGL: `<id>-portrait.png` (320×320, transparent, top of the
+head or hat down to the chest, idle pose) and `<id>-portrait-regions.png`, the colour mask seen from the same camera.
+The app recolours it on a 2D canvas (`portrait.ts`). The script renders both; the locker's picker uses the portrait too.
+Once the files are in, add the printed manifest line and put the character in `PLAYABLE`.
 
 ## Sockets (where gear attaches)
 

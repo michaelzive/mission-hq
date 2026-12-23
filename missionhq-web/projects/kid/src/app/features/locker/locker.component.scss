@@ -12,6 +12,10 @@
 .right { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 label { font-size: 13px; color: var(--ink2); margin-top: 10px; display: block; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.characters { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
+.character { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; background: var(--panel2); border: 2px solid var(--line); border-radius: var(--radius); color: var(--ink); font: 700 13px var(--body); cursor: pointer;
+  img { border-radius: 50%; background: var(--panel); }
+  &.on { border-color: var(--accent); background: var(--panel); } }
 .swatch { width: 40px; height: 40px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; &.on { border-color: var(--ink); } }
 .opt { background: var(--panel2); border: 2px solid var(--line); color: var(--ink); border-radius: var(--radius); padding: 8px 14px; cursor: pointer; font: 700 14px var(--body); text-align: left;
   small { font-weight: 600; color: var(--ink2); }

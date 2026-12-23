@@ -16,7 +16,7 @@
         } @else {
           <div class="preview"><kid-avatar [avatar]="avatar()" [size]="240" /></div>
           @if (character() && fallback(); as why) {
-            <div class="muted small note">{{ why === 'too-slow' ? "This tablet is too slow for 3D, so here's your classic look." : "Couldn't load your character. Tap it to try again." }}</div>
+            <div class="muted small note">{{ why === 'too-slow' ? "This tablet is too slow for 3D, so here's a picture instead." : "Couldn't load the 3D version. Tap your character to try again." }}</div>
           }
         }
         <div class="callsign">{{ state.me()?.callsign }}</div>
@@ -34,14 +34,18 @@
 
       <div class="right">
         <label>Character</label>
-        <div class="row">
-          <button class="opt" [class.on]="!character()" (click)="pickCharacter(null)">Classic</button>
+        <div class="characters">
+          <button class="character" [class.on]="!character()" (click)="pickCharacter(null)">
+            <kid-avatar [avatar]="classic()" [size]="72" />Classic
+          </button>
           @for (c of characters; track c.id) {
-            <button class="opt" [class.on]="character() === c" (click)="pickCharacter(c.id)">{{ c.name }}</button>
+            <button class="character" [class.on]="character() === c" (click)="pickCharacter(c.id)">
+              <img [src]="c.portrait?.url" width="72" height="72" alt="" loading="lazy">{{ c.name }}
+            </button>
           }
         </div>
 
-        @if (character() && !fallback()) {
+        @if (character()) {
           @for (r of regions(); track r) {
             <label>{{ regionLabels[r] }}</label>
             <div class="row">
@@ -51,7 +55,7 @@
               }
             </div>
           }
-          <p class="muted small">Gear below shows on your classic look for now.</p>
+          <p class="muted small">Backgrounds show behind your picture. Other gear shows on your classic look for now.</p>
         } @else {
           <label>Colour</label>
           <div class="row">
