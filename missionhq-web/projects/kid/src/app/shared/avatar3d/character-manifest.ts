@@ -51,6 +51,11 @@ export const SPACE_EXPLORER: CharacterManifest = {
   portrait: { url: 'avatars/3d/space-explorer-portrait.png', regionMask: 'avatars/3d/space-explorer-portrait-regions.png' },
 };
 
+export const SUPERHERO: CharacterManifest = {
+  id: 'superhero', name: 'Superhero', url: 'avatars/3d/superhero.glb', regionMask: 'avatars/3d/superhero-regions.png',
+  portrait: { url: 'avatars/3d/superhero-portrait.png', regionMask: 'avatars/3d/superhero-portrait-regions.png' },
+};
+
 /** three.js's RobotExpressive (Tomás Laulhé / Quaternius, CC0): a rigged, animated humanoid to build against until the first Meshy character exists. */
 export const STAND_IN: CharacterManifest = {
   id: 'stand-in-robot',
@@ -68,7 +73,7 @@ export const STAND_IN: CharacterManifest = {
 };
 
 /** What kids can pick in the locker. Add a character here once its files are in public/avatars/3d. */
-export const PLAYABLE: CharacterManifest[] = [SPACE_EXPLORER];
+export const PLAYABLE: CharacterManifest[] = [SPACE_EXPLORER, SUPERHERO];
 
 /** null for no character, or for one this version of the app doesn't have yet. */
 export function playable(id: string | null | undefined): CharacterManifest | null { return PLAYABLE.find(c => c.id === id) ?? null; }
