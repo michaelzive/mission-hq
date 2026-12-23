@@ -10,6 +10,7 @@ import { Avatar3dComponent } from '../../shared/avatar3d/avatar-3d.component';
 import type { Avatar3dFailure } from '../../shared/avatar3d/avatar-3d.component';
 import { PLAYABLE, REGIONS, REGION_LABELS, Region, playable } from '../../shared/avatar3d/character-manifest';
 import { readTooSlow, writeTooSlow } from '../../shared/avatar3d/device-settings';
+import { wornGear } from '../../shared/avatar3d/gear';
 import { RailComponent } from '../../shared/rail.component';
 
 const SLOTS: { slot: Slot; label: string }[] = [
@@ -46,6 +47,7 @@ export class LockerComponent implements OnInit {
   readonly regionLabels = REGION_LABELS;
   readonly look = computed(() => this.avatar().look ?? null);
   readonly character = computed(() => playable(this.look()?.character));
+  readonly gear = computed(() => wornGear(this.avatar().slots));
   /** The classic avatar on its own, for its picker card. */
   readonly classic = computed(() => ({ ...this.avatar(), look: null }));
   /** Why this tablet is showing a still of the character instead of the live one. */

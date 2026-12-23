@@ -1,15 +1,15 @@
 import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { ThemeService } from '../../core/theme.service';
-import { ACCESSORIES, Accessory } from '../../shared/avatar3d/accessories';
 import { AvatarStage, Capabilities, StageStats, Tier } from '../../shared/avatar3d/avatar-stage';
-import { CHARACTERS, CharacterManifest, EMOTE_LABELS, Emote, REGION_LABELS, Region, SocketName } from '../../shared/avatar3d/character-manifest';
+import { CHARACTERS, CharacterManifest, EMOTE_LABELS, Emote, REGION_LABELS, Region } from '../../shared/avatar3d/character-manifest';
 import { clearTier, readTier, writeTier } from '../../shared/avatar3d/device-settings';
+import { GEAR, GEAR_REGION, GearItem } from '../../shared/avatar3d/gear';
 
 type TierMode = 'auto' | Tier;
 
 /**
- * Spike page for the 3D avatar: one character on a live stage, moves, colour regions, socket gear, quality tiers and
+ * Spike page for the 3D avatar: one character on a live stage, moves, colour regions, shop gear, quality tiers and
  * the 2D portrait. Not linked from anywhere and needs no pairing; open /avatar-lab on the tablet directly.
  * "Try your own model" loads a .glb from the device, so a fresh Blender export can be checked without a deploy.
  */
@@ -27,7 +27,7 @@ export class AvatarLabComponent {
 
   readonly emoteLabels = EMOTE_LABELS;
   readonly regionLabels = REGION_LABELS;
-  readonly accessories = ACCESSORIES;
+  readonly gear = GEAR;
   readonly characters = CHARACTERS;
   readonly tierModes: TierMode[] = ['auto', 'high', 'low'];
   readonly colours = computed(() => this.theme.config().avatarColours);
@@ -36,9 +36,9 @@ export class AvatarLabComponent {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly stats = signal<StageStats | null>(null);
-  readonly caps = signal<Capabilities>({ regions: [], sockets: [], emotes: [] });
+  readonly caps = signal<Capabilities>({ regions: [], emotes: [], gear: false });
   readonly tints = signal<Partial<Record<Region, number>>>({});
-  readonly gear = signal<Partial<Record<SocketName, string>>>({});
+  readonly worn = signal<GearItem[]>([]);
   readonly tierMode = signal<TierMode>(readTier() ?? 'auto');
   readonly measured = signal<Tier | null>(null);
   readonly portrait = signal<string | null>(null);
@@ -67,12 +67,19 @@ export class AvatarLabComponent {
   pickColour(region: Region, index: number) {
     this.tints.update(t => ({ ...t, [region]: index }));
     this.stage?.tint(region, this.colours()[index]);
+    this.wear();
   }
 
-  toggleGear(a: Accessory) {
-    const on = this.gear()[a.socket] === a.id;
-    this.gear.update(g => ({ ...g, [a.socket]: on ? undefined : a.id }));
-    this.stage?.equip(a.socket, on ? null : a);
+  /** One item per slot, like the locker. */
+  toggleGear(g: GearItem) {
+    this.worn.update(w => w.includes(g) ? w.filter(x => x !== g) : [...w.filter(x => x.slot !== g.slot), g]);
+    this.wear();
+  }
+
+  private wear() {
+    const i = this.tints()[GEAR_REGION];
+    this.stage?.wear(this.worn().map(g => g.id), i === undefined ? null : this.colours()[i])
+      .catch(e => this.error.set(`Could not load the gear: ${e instanceof Error ? e.message : e}`));
   }
 
   setTierMode(mode: TierMode) {
@@ -112,7 +119,7 @@ export class AvatarLabComponent {
       this.caps.set(caps);
       this.character.set(manifest.name);
       for (const [region, i] of Object.entries(this.tints()) as [Region, number][]) this.stage.tint(region, this.colours()[i]);
-      for (const a of this.accessories) if (this.gear()[a.socket] === a.id) this.stage.equip(a.socket, a);
+      this.wear();
       return true;
     } catch (e) {
       this.error.set(`Could not load ${manifest.name}: ${e instanceof Error ? e.message : e}`);

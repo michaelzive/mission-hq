@@ -9,7 +9,7 @@
         @if (!fallback() && character(); as c) {
           <div class="preview stage">
             @defer (on immediate) {
-              <kid-avatar-3d [character]="c" [look]="look()!" [colours]="colours()" (ready)="regions.set($event.regions)" (failed)="on3dFailed($event)" />
+              <kid-avatar-3d [character]="c" [look]="look()!" [colours]="colours()" [gear]="gear()" (ready)="regions.set($event.regions)" (failed)="on3dFailed($event)" />
             } @placeholder { <span class="muted">Suiting up…</span> }
             @error { <kid-avatar [avatar]="avatar()" [size]="240" /> }
           </div>
@@ -55,7 +55,7 @@
               }
             </div>
           }
-          <p class="muted small">Backgrounds show behind your picture. Other gear shows on your classic look for now.</p>
+          <p class="muted small">Caps, capes and other coloured gear follow your trim colour. Backgrounds show behind your picture.</p>
         } @else {
           <label>Colour</label>
           <div class="row">

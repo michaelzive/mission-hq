@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Accessory } from './accessories';
-import { CharacterManifest, Clip, EMOTES, Emote, REGIONS, Region, SOCKETS, STAGE_HEIGHT, SocketName, SocketSpec } from './character-manifest';
+import { CharacterManifest, Clip, EMOTES, Emote, REGIONS, Region, STAGE_HEIGHT } from './character-manifest';
+import { gearModelUrl } from './gear';
+import { GearRack } from './gear-rack';
 import { RegionTint } from './region-tint';
 
 export type Tier = 'high' | 'low';
@@ -17,7 +18,7 @@ export interface StageOptions {
   distance?: number;
 }
 /** What the loaded file actually supports, so the UI only offers what works. */
-export interface Capabilities { regions: Region[]; sockets: SocketName[]; emotes: Emote[] }
+export interface Capabilities { regions: Region[]; emotes: Emote[]; gear: boolean }
 
 const AUTO_MIN_FPS = 40;
 // An idle loop looks the same at 30 fps; rendering at the screen's 90-120 Hz would only drain the battery and warm the tablet.
@@ -48,8 +49,10 @@ export class AvatarStage {
   private current: THREE.AnimationAction | null = null;
   private regionMaterials = new Map<Region, THREE.MeshStandardMaterial[]>();
   private regionTint: RegionTint | null = null;
-  private sockets = new Map<SocketName, THREE.Object3D>();
-  private gear = new Map<SocketName, THREE.Object3D>();
+  private model: THREE.Object3D | null = null;
+  private gearUrl: string | null = null;
+  private gear: Promise<GearRack> | null = null;
+  private wearSeq = 0;
   private loadSeq = 0;
   private lastTime = 0;
   private nextFrame = 0;
@@ -128,7 +131,8 @@ export class AvatarStage {
 
     this.collectMaterials(model, manifest);
     if (mask) { this.regionTint = RegionTint.attach(model, mask); if (!this.regionTint) mask.dispose(); }
-    this.collectSockets(model, manifest);
+    this.model = model;
+    this.gearUrl = manifest.gear ? gearModelUrl(manifest) : null;
     this.collectClips(model, gltf.animations, manifest);
     this.play('idle');
     if (this.measuring) { this.measureFrames = 0; this.measureTime = 0; }
@@ -141,16 +145,18 @@ export class AvatarStage {
     for (const m of this.regionMaterials.get(region) ?? []) m.color.set(colour ?? m.userData['originalColour']);
   }
 
-  /** Puts gear on its socket, replacing whatever was there; null clears the socket. */
-  equip(socket: SocketName, accessory: Accessory | null) {
-    const old = this.gear.get(socket);
-    if (old) { old.removeFromParent(); disposeTree(old); this.gear.delete(socket); }
-    const anchor = this.sockets.get(socket);
-    if (!accessory || !anchor) return;
-    const obj = accessory.build();
-    anchor.add(obj);
-    this.gear.set(socket, obj);
-    if (this.tier === 'high') obj.traverse(o => { o.castShadow = true; });
+  /**
+   * Shows exactly these gear items (see gear.ts); colour is for the parts that take one. The character's gear file loads
+   * the first time something is worn. Rejects when it can't, and the next call tries again.
+   */
+  async wear(ids: string[], colour: string | null): Promise<void> {
+    const wanted = ++this.wearSeq;
+    if (!this.model || !this.gearUrl || (!ids.length && !this.gear)) return;
+    const loading = this.gear ??= GearRack.load(this.gearUrl, this.model);
+    let rack: GearRack;
+    try { rack = await loading; }
+    catch (e) { if (this.gear === loading) this.gear = null; throw e; }
+    if (loading === this.gear && wanted === this.wearSeq) rack.wear(ids, colour);
   }
 
   /** Plays a one-shot move, then eases back to idle. */
@@ -280,31 +286,6 @@ export class AvatarStage {
     });
   }
 
-  private collectSockets(model: THREE.Object3D, manifest: CharacterManifest) {
-    for (const name of SOCKETS) {
-      const authored = model.getObjectByName(`socket_${name}`);
-      if (authored) { this.sockets.set(name, authored); continue; }
-      const spec = manifest.sockets?.[name];
-      const anchor = spec && this.socketFromSpec(model, spec);
-      if (anchor) this.sockets.set(name, anchor);
-    }
-  }
-
-  /** Places an empty at node + offset in stage space, then re-parents it to the node, keeping that world transform. */
-  private socketFromSpec(model: THREE.Object3D, spec: SocketSpec): THREE.Object3D | null {
-    // GLTFLoader strips characters three.js reserves for animation paths, so "Palm2.R" in the file is "Palm2R" here.
-    const node = model.getObjectByName(spec.node) ?? model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(spec.node));
-    if (!node) return null;
-    const socket = new THREE.Object3D();
-    node.getWorldPosition(socket.position).add(new THREE.Vector3(...(spec.offset ?? [0, 0, 0])));
-    if (spec.rotation) socket.rotation.set(...spec.rotation);
-    socket.scale.setScalar(spec.scale ?? 1);
-    this.scene.add(socket);
-    socket.updateMatrixWorld(true);
-    node.attach(socket);
-    return socket;
-  }
-
   private collectClips(model: THREE.Object3D, clips: THREE.AnimationClip[], manifest: CharacterManifest) {
     this.mixer = new THREE.AnimationMixer(model);
     this.mixer.addEventListener('finished', e => { if (e.action === this.current) this.play('idle'); });
@@ -330,8 +311,8 @@ export class AvatarStage {
   private capabilities(): Capabilities {
     return {
       regions: REGIONS.filter(r => this.regionMaterials.has(r) || this.regionTint?.regions.includes(r)),
-      sockets: SOCKETS.filter(s => this.sockets.has(s)),
       emotes: EMOTES.filter(e => this.actions.has(e)),
+      gear: this.gearUrl !== null,
     };
   }
 
@@ -343,8 +324,9 @@ export class AvatarStage {
     this.regionMaterials.clear();
     this.regionTint?.dispose();
     this.regionTint = null;
-    this.sockets.clear();
-    this.gear.clear();
+    this.model = null;
+    this.gearUrl = null;
+    this.gear = null;
     if (this.root) { this.root.removeFromParent(); disposeTree(this.root); this.root = null; }
   }
 }

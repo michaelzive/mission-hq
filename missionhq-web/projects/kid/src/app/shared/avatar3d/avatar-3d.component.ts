@@ -1,8 +1,9 @@
 import { Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { AvatarLook } from 'shared';
 import { AvatarStage, Capabilities, StageStats } from './avatar-stage';
-import { CharacterManifest, EMOTE_LABELS, Emote, REGIONS } from './character-manifest';
+import { CharacterManifest, EMOTE_LABELS, Emote, REGIONS, Region } from './character-manifest';
 import { readTier, writeTier } from './device-settings';
+import { GEAR_REGION, GearItem } from './gear';
 
 export type Avatar3dFailure = 'too-slow' | 'unavailable';
 
@@ -37,6 +38,8 @@ export class Avatar3dComponent {
   readonly look = input.required<AvatarLook>();
   /** The theme's swatches, which the look's colours index into. */
   readonly colours = input.required<string[]>();
+  /** The shop gear to show on it. */
+  readonly gear = input<GearItem[]>([]);
   readonly ready = output<Capabilities>();
   readonly failed = output<Avatar3dFailure>();
 
@@ -60,7 +63,7 @@ export class Avatar3dComponent {
       const stage = this.stage(), character = this.character();
       if (stage) void this.load(stage, character);
     });
-    effect(() => { this.look(); this.colours(); this.paint(); });
+    effect(() => { this.look(); this.colours(); this.gear(); this.paint(); });
     inject(DestroyRef).onDestroy(() => { this.destroyed = true; this.stage()?.dispose(); });
   }
 
@@ -83,7 +86,10 @@ export class Avatar3dComponent {
 
   private paint() {
     const look = this.look(), colours = this.colours();
-    for (const r of REGIONS) { const i = look[r]; this.stage()?.tint(r, i === null ? null : colours[i % colours.length]); }
+    const colour = (r: Region) => { const i = look[r]; return i === null ? null : colours[i % colours.length]; };
+    for (const r of REGIONS) this.stage()?.tint(r, colour(r));
+    // Without its file (offline) the character simply goes without; the next change tries again.
+    this.stage()?.wear(this.gear().map(g => g.id), colour(GEAR_REGION)).catch(() => {});
   }
 
   private watchSpeed(s: StageStats) {
