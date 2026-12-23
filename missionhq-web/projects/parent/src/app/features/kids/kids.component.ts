@@ -2,15 +2,16 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Award, KidInput, KidSummary, ParentApi, THEME_CODES, ThemeCode } from 'shared';
+import { CalendarLinkComponent } from './calendar-link.component';
 import { ParentsComponent } from './parents.component';
 
 const REASONS = ['HQ impressed', 'Great effort', 'Helped without being asked', 'Kind to your brother'];
 const WORLD_LABEL: Record<ThemeCode, string> = { AIRSOFT: 'Airsoft', HERO: 'Hero' };
 
-/** Per-kid view: add and edit kids, rank and balance at a glance, surprise bonuses, undoing points given by mistake, and tablet pairing codes; the household's parents below. */
+/** Per-kid view: add and edit kids, rank and balance at a glance, surprise bonuses, undoing points given by mistake, tablet pairing codes and calendar links; the household's parents below. */
 @Component({
   selector: 'parent-kids',
-  imports: [FormsModule, DatePipe, ParentsComponent],
+  imports: [FormsModule, DatePipe, CalendarLinkComponent, ParentsComponent],
   template: `
     <h1>Kids</h1>
     @if (error(); as e) { <p class="error">{{ e }}</p> }
@@ -54,8 +55,10 @@ const WORLD_LABEL: Record<ThemeCode, string> = { AIRSOFT: 'Airsoft', HERO: 'Hero
         <div class="row">
           <button class="btn small ghost" (click)="pair(k)">New pairing code</button>
           <button class="btn small ghost" [attr.aria-expanded]="awardsOf() === k.id" (click)="toggleAwards(k)">{{ awardsOf() === k.id ? 'Hide recent points' : 'Undo points' }}</button>
+          <button class="btn small ghost" [attr.aria-expanded]="calendarOf() === k.id" (click)="calendarOf.set(calendarOf() === k.id ? null : k.id)">{{ calendarOf() === k.id ? 'Hide calendar link' : 'Calendar link' }}</button>
           @if (codes()[k.id]; as c) { <span class="code">{{ c }}</span><span class="muted">type this on {{ k.callsign }}'s tablet</span> }
         </div>
+        @if (calendarOf() === k.id) { <parent-calendar-link [kid]="k" /> }
         @if (awardsOf() === k.id) {
           <div class="awards">
             <p class="muted">Undoing a mission also takes back its extra bonus and returns {{ k.callsign }}'s report to Approvals. If you logged it yourself, it opens up again instead.</p>
@@ -115,6 +118,8 @@ export class KidsComponent implements OnInit {
   readonly awardsOf = signal<number | null>(null);
   readonly awards = signal<Award[]>([]);
   readonly undoing = signal<number | null>(null);
+  /** Whose calendar link is open. */
+  readonly calendarOf = signal<number | null>(null);
   readonly error = signal<string | null>(null);
   readonly toast = signal<string | null>(null);
 

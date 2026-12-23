@@ -53,6 +53,7 @@ there is no sign-up or invite flow yet.
 ## Avatar & cosmetics (V3)
 - `cosmetic/` — `Avatar` (colour + JSON slot map), `CosmeticItem` (per theme and slot; price 0 + unlock rank 0 = starter gear everyone owns), `KidCosmetic` (ownership), `CosmeticService` (catalogue with OWNED / BUYABLE / LOCKED, buy = spend + grant + equip, equip toggles a slot, rank-up grants the free items of that rank).
 - Kid endpoints: `GET /me/avatar`, `PUT /me/avatar/colour`, `GET /me/cosmetics`, `POST /me/cosmetics/{id}/buy`, `POST /me/cosmetics/{id}/equip`, `PUT /me/theme`. `/me` now includes `avatar`.
+- Calendar links (Skylight and other calendar apps): `GET|POST|DELETE /kids/{id}/calendar-link` for parents; the link itself is `GET /calendar/{token}.ics`, public and read-only, four weeks of missions as all-day events. Removing a link stops it working straight away.
 - Cosmetics are priced in points for now. If the boys keep raiding their term-goal savings for gear, introduce a separate gear-token ledger earned only by streaks and rank-ups; the shop UI already treats gear as its own tab so the switch is contained.
 
 ## Photo storage (`storage/`)
