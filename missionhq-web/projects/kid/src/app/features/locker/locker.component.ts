@@ -1,10 +1,15 @@
 import { Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
-import { CosmeticItem, KidApi, Slot, ThemeCode } from 'shared';
+import { AvatarLook, CosmeticItem, KidApi, Slot, ThemeCode } from 'shared';
 import { FxService } from '../../core/fx.service';
 import { KidStateService } from '../../core/kid-state.service';
 import { SoundService } from '../../core/sound.service';
 import { ThemeService } from '../../core/theme.service';
 import { AvatarComponent } from '../../shared/avatar.component';
+// Two imports on purpose: the component may only be referenced from @defer, or three.js lands in the locker's own chunk.
+import { Avatar3dComponent } from '../../shared/avatar3d/avatar-3d.component';
+import type { Avatar3dFailure } from '../../shared/avatar3d/avatar-3d.component';
+import { PLAYABLE, REGION_LABELS, Region } from '../../shared/avatar3d/character-manifest';
+import { readTooSlow, writeTooSlow } from '../../shared/avatar3d/device-settings';
 import { RailComponent } from '../../shared/rail.component';
 
 const SLOTS: { slot: Slot; label: string }[] = [
@@ -19,7 +24,7 @@ const RANK_NAMES: Record<ThemeCode, string[]> = {
 /** The locker: change how you look with what you own; see what rank unlocks next; switch worlds. */
 @Component({
   selector: 'kid-locker',
-  imports: [RailComponent, AvatarComponent],
+  imports: [RailComponent, AvatarComponent, Avatar3dComponent],
   templateUrl: './locker.component.html',
   styleUrl: './locker.component.scss',
 })
@@ -37,6 +42,14 @@ export class LockerComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly colours = computed(() => this.theme.config().avatarColours);
   readonly avatar = computed(() => this.state.me()?.avatar ?? { colour: 0, slots: {} });
+  readonly characters = PLAYABLE;
+  readonly regionLabels = REGION_LABELS;
+  readonly look = computed(() => this.avatar().look ?? null);
+  /** null for the classic avatar, or for a character this version of the app doesn't have yet. */
+  readonly character = computed(() => PLAYABLE.find(c => c.id === this.look()?.character) ?? null);
+  /** Why this tablet is showing the classic avatar instead of the chosen character. */
+  readonly fallback = signal<Avatar3dFailure | null>(readTooSlow() ? 'too-slow' : null);
+  readonly regions = signal<Region[]>([]);
   readonly title = computed(() => this.items().find(i => i.slot === 'title' && i.equipped)?.name ?? null);
   readonly ownedCount = computed(() => this.items().filter(i => i.state === 'OWNED' && !(i.price === 0 && i.unlockRankOrdinal === 0)).length);
 
@@ -52,6 +65,37 @@ export class LockerComponent implements OnInit {
   async pickColour(i: number) {
     this.sound.tap();
     try { const a = await this.api.setColour(i); this.state.me.update(m => m ? { ...m, avatar: a } : m); } catch { /* ignore */ }
+  }
+
+  /** A new pick tries 3D again, in case the last failure was a one-off. */
+  async pickCharacter(id: string | null) {
+    this.sound.tap();
+    if (id) { writeTooSlow(false); this.fallback.set(null); }
+    if (id === (this.look()?.character ?? null)) return;
+    await this.saveLook({ character: id, main: null, trim: null, accent: null });
+  }
+
+  async paint(region: Region, colour: number | null) {
+    const look = this.look();
+    if (!look) return;
+    this.sound.tap();
+    await this.saveLook({ ...look, [region]: colour });
+  }
+
+  on3dFailed(why: Avatar3dFailure) {
+    if (why === 'too-slow') writeTooSlow(true);
+    this.fallback.set(why);
+  }
+
+  /** Shown at once and saved behind it, so trying colours feels instant; a failed save goes back to what HQ has. */
+  private async saveLook(look: AvatarLook) {
+    this.state.me.update(m => m ? { ...m, avatar: { ...m.avatar, look: look.character ? look : null } } : m);
+    try { await this.api.setLook(look); }
+    catch {
+      this.error.set('Could not save your look.');
+      setTimeout(() => this.error.set(null), 2000);
+      await this.state.refresh().catch(() => { /* offline: the next screen reloads it */ });
+    }
   }
 
   async toggle(item: CosmeticItem) {

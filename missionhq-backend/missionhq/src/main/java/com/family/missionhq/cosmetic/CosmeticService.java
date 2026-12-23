@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.regex.Pattern;
 
 @Service @RequiredArgsConstructor
 public class CosmeticService {
@@ -23,7 +24,13 @@ public class CosmeticService {
 
     public enum State { OWNED, BUYABLE, LOCKED }
     public record CatalogueItem(Long id, String slot, String name, String assetKey, int price, int unlockRankOrdinal, State state, boolean equipped) {}
-    public record AvatarView(int colour, Map<String, String> slots) {}
+    /** look: the 3D character and its colours, or null while the kid uses the classic drawn avatar. */
+    public record AvatarView(int colour, Map<String, String> slots, Look look) {}
+    /** Colours are theme swatch indexes; null keeps the character's original paint. */
+    public record Look(String character, Integer main, Integer trim, Integer accent) {}
+
+    private static final int SWATCHES = 8;
+    private static final Pattern CHARACTER_ID = Pattern.compile("[a-z0-9-]{1,40}");
 
     @Transactional(readOnly = true)
     public List<CatalogueItem> catalogue(Kid kid) {
@@ -65,19 +72,38 @@ public class CosmeticService {
         var slots = readSlots(a);
         if (i.getAssetKey().equals(slots.get(i.getSlot()))) slots.remove(i.getSlot()); else slots.put(i.getSlot(), i.getAssetKey());
         writeSlots(a, slots);
-        return new AvatarView(a.getColour(), slots);
+        return view(a);
     }
 
     @Transactional
     public AvatarView setColour(Kid kid, int colour) {
         var a = avatarEntity(kid);
-        a.setColour(Math.max(0, Math.min(7, colour)));
-        return new AvatarView(a.getColour(), readSlots(a));
+        a.setColour(Math.max(0, Math.min(SWATCHES - 1, colour)));
+        return view(a);
+    }
+
+    /** Picks a 3D character with its colours, or goes back to the classic avatar when look has no character. */
+    @Transactional
+    public AvatarView setLook(Kid kid, Look look) {
+        if (look.character() != null && !CHARACTER_ID.matcher(look.character()).matches()) throw DomainException.badRequest("unknown character");
+        for (Integer c : Arrays.asList(look.main(), look.trim(), look.accent()))
+            if (c != null && (c < 0 || c >= SWATCHES)) throw DomainException.badRequest("unknown colour");
+        var a = avatarEntity(kid);
+        a.setCharacterId(look.character());
+        a.setMainColour(look.main());
+        a.setTrimColour(look.trim());
+        a.setAccentColour(look.accent());
+        return view(a);
     }
 
     @Transactional(readOnly = true)
     public AvatarView avatar(Kid kid) {
-        return avatars.findById(kid.getId()).map(a -> new AvatarView(a.getColour(), readSlots(a))).orElse(new AvatarView(0, Map.of()));
+        return avatars.findById(kid.getId()).map(this::view).orElse(new AvatarView(0, Map.of(), null));
+    }
+
+    private AvatarView view(Avatar a) {
+        var look = a.getCharacterId() == null ? null : new Look(a.getCharacterId(), a.getMainColour(), a.getTrimColour(), a.getAccentColour());
+        return new AvatarView(a.getColour(), readSlots(a), look);
     }
 
     private void grant(Kid kid, CosmeticItem i) {

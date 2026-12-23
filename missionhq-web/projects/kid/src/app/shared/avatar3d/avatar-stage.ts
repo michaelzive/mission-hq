@@ -13,6 +13,8 @@ export interface StageOptions {
   tier?: Tier;
   onStats?: (s: StageStats) => void;
   onAutoTier?: (t: Tier) => void;
+  /** How far back the camera sits; the default leaves room for big moves on a wide canvas. */
+  distance?: number;
 }
 /** What the loaded file actually supports, so the UI only offers what works. */
 export interface Capabilities { regions: Region[]; sockets: SocketName[]; emotes: Emote[] }
@@ -70,7 +72,7 @@ export class AvatarStage {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
-    this.camera.position.set(0, 1.25, 6);
+    this.camera.position.set(0, 1.25, options.distance ?? 6);
     // Frames roughly chest to just above the head (y ≈ 0.85-2.35), leaving room for tall headgear.
     this.portraitCamera.position.set(0, 1.65, 2.9);
     this.portraitCamera.lookAt(0, 1.6, 0);
@@ -133,9 +135,10 @@ export class AvatarStage {
     return this.capabilities();
   }
 
-  tint(region: Region, colour: string) {
+  /** Paints a region, or gives it back its original colour with null. */
+  tint(region: Region, colour: string | null) {
     this.regionTint?.set(region, colour);
-    for (const m of this.regionMaterials.get(region) ?? []) m.color.set(colour);
+    for (const m of this.regionMaterials.get(region) ?? []) m.color.set(colour ?? m.userData['originalColour']);
   }
 
   /** Puts gear on its socket, replacing whatever was there; null clears the socket. */
@@ -267,6 +270,7 @@ export class AvatarStage {
           copies.set(m.uuid, c);
           const region = names.get(m.name);
           if (region && (c as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+            c.userData['originalColour'] = (c as THREE.MeshStandardMaterial).color.getHex();
             this.regionMaterials.set(region, [...(this.regionMaterials.get(region) ?? []), c as THREE.MeshStandardMaterial]);
           }
         }

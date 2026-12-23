@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { AvatarView, Celebration, CosmeticItem, LateMissions, MeView, MissionCard, PairResponse, RedeemResponse, Reward, RewardCategory, SquadView, SubmitResponse, ThemeCode, UploadTicket } from './models';
+import { AvatarLook, AvatarView, Celebration, CosmeticItem, LateMissions, MeView, MissionCard, PairResponse, RedeemResponse, Reward, RewardCategory, SquadView, SubmitResponse, ThemeCode, UploadTicket } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class KidApi {
@@ -32,6 +32,8 @@ export class KidApi {
   redeem(rewardId: number) { return firstValueFrom(this.http.post<RedeemResponse>(`/me/rewards/${rewardId}/redeem`, {})); }
   avatar() { return firstValueFrom(this.http.get<AvatarView>('/me/avatar')); }
   setColour(colour: number) { return firstValueFrom(this.http.put<AvatarView>('/me/avatar/colour', { colour })); }
+  /** character null goes back to the classic drawn avatar. */
+  setLook(look: AvatarLook) { return firstValueFrom(this.http.put<AvatarView>('/me/avatar/look', look)); }
   cosmetics() { return firstValueFrom(this.http.get<CosmeticItem[]>('/me/cosmetics')); }
   buyCosmetic(id: number) { return firstValueFrom(this.http.post<CosmeticItem>(`/me/cosmetics/${id}/buy`, {})); }
   equipCosmetic(id: number) { return firstValueFrom(this.http.post<AvatarView>(`/me/cosmetics/${id}/equip`, {})); }

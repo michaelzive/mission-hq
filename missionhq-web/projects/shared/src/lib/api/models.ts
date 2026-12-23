@@ -78,7 +78,10 @@ export interface RedeemResponse { redemptionId: number; pricePaid: number; }
 // ---- avatar & cosmetics ----
 export type Slot = 'headgear' | 'eyes' | 'body' | 'back' | 'background' | 'title';
 export type CosmeticState = 'OWNED' | 'BUYABLE' | 'LOCKED';
-export interface AvatarView { colour: number; slots: Partial<Record<Slot, string>>; }
+/** The 3D character and its colours, as swatch indexes; a null colour keeps the character's original paint. */
+export interface AvatarLook { character: string | null; main: number | null; trim: number | null; accent: number | null; }
+/** look: null while the kid uses the classic drawn avatar. */
+export interface AvatarView { colour: number; slots: Partial<Record<Slot, string>>; look?: AvatarLook | null; }
 export interface CosmeticItem { id: number; slot: Slot; name: string; assetKey: string; price: number; unlockRankOrdinal: number; state: CosmeticState; equipped: boolean; }
 
 // ---- squad ----
