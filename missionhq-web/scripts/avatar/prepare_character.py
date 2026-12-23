@@ -9,7 +9,8 @@ makes the colour-region mask, exports, and renders the still portrait the other 
 Moves are guessed from Meshy's clip names; pin any with --clip celebrate=Backflip. Region colours are guessed from
 the texture's most common colours (printed, so a bad guess is easy to spot); pin them with --region main=#f2f2f2.
 Sockets are placed from the body's measurements; nudge one with --nudge head=up:0.02,scale:1.2 (metres, from the
-character's point of view: right/up/forward).
+character's point of view: right/up/forward). If a recolour leaves rims of the old paint, the texture's edges are
+blurrier than usual: raise --edges (default 1), and name any colour that must stay as it is with --keep '#1a2c51'.
 """
 import argparse
 import os
@@ -59,7 +60,7 @@ def main():
     arm.data.pose_position = "REST"
     bpy.context.view_layer.update()
     sockets = add_sockets(arm, meshes, args.nudge)
-    mask = None if args.no_mask else make_mask(arm, meshes, args.region, os.path.join(args.out, f"{args.id}-regions.png"))
+    mask = None if args.no_mask else make_mask(arm, meshes, args.region, args.keep, args.edges, os.path.join(args.out, f"{args.id}-regions.png"))
     arm.data.pose_position = "POSE"
 
     glb = os.path.join(args.out, f"{args.id}.glb")
@@ -79,6 +80,8 @@ def parse_args():
     p.add_argument("--name", help="display name for the manifest snippet")
     p.add_argument("--clip", nargs="*", default=[], metavar="MOVE=CLIP")
     p.add_argument("--region", nargs="*", default=[], metavar="REGION=#RRGGBB")
+    p.add_argument("--keep", nargs="*", default=[], metavar="#RRGGBB", help="body colours that never recolour")
+    p.add_argument("--edges", type=float, default=1, help="how far regions reach into blurry painted edges (1-3)")
     p.add_argument("--nudge", nargs="*", default=[], metavar="SOCKET=right:M,up:M,forward:M,scale:X")
     p.add_argument("--no-mask", action="store_true", help="skip the colour-region mask")
     p.add_argument("--out", default=DEFAULT_OUT)
@@ -87,6 +90,7 @@ def parse_args():
     a.src = os.path.expanduser(a.src)
     a.clip = dict(pair(s) for s in a.clip)
     a.region = {k: hex_colour(v) for k, v in (pair(s) for s in a.region)}
+    a.keep = [hex_colour(c) for c in a.keep]
     a.nudge = {k: {kk: float(vv) for kk, vv in (x.split(":") for x in v.split(","))} for k, v in (pair(s) for s in a.nudge)}
     for k in a.clip:
         if k not in CLIPS: p.error(f"unknown move {k}; expected one of {', '.join(CLIPS)}")
@@ -233,7 +237,7 @@ def vertices(meshes, arm):
 
 # ---- colour-region mask -----------------------------------------------------------------------------------------
 
-def make_mask(arm, meshes, pinned, path):
+def make_mask(arm, meshes, pinned, keep, edges, path):
     """
     Writes an RGB mask (main/trim/accent) in the texture's UV layout: each texel joins the region whose colour it is
     closest to, if close enough. Everything the head moves (skin, eyes, hair) is left out of every region.
@@ -264,11 +268,16 @@ def make_mask(arm, meshes, pinned, path):
         pick = next((c for c, _ in guessed or [] if all(np.linalg.norm(c - t) > REGION_FAR for t in taken)), None)
         refs[r] = None if pick is None else pick[None]
 
+    if keep:
+        nearest_region = np.min([np.linalg.norm(lab - c[0], axis=-1) for c in refs.values() if c is not None], 0)
+        kept = np.min([np.linalg.norm(lab - to_lab(np.array(c)) * [LIGHTNESS_WEIGHT, 1, 1], axis=-1) for c in keep], 0)
+        usable &= ~((kept < REGION_NEAR) & (kept < nearest_region))
+
     dist = np.stack([np.linalg.norm(lab - refs[r][0], axis=-1) if refs[r] is not None else np.full((h, w), 1e9) for r in REGIONS], -1)
     member = 1 - np.clip((dist - REGION_NEAR) / (REGION_FAR - REGION_NEAR), 0, 1)
     member *= (dist == dist.min(-1, keepdims=True))            # a texel belongs to its nearest region only
     member *= usable[..., None]
-    member = claim_edges(member, lab, [r[0] for r in refs.values() if r is not None], usable)
+    member = claim_edges(member, lab, [r[0] for r in refs.values() if r is not None], usable, round(EDGE_REACH * edges), min(REGION_NEAR * edges, REGION_FAR))
     member = bleed(member, covered, MARGIN)
     f = max(1, w // MASK_SIZE)
     small = member[: h // f * f, : w // f * f].reshape(h // f, f, w // f, f, 3).mean((1, 3))
@@ -284,7 +293,7 @@ def make_mask(arm, meshes, pinned, path):
     return {"path": path, "colours": colours, "coverage": coverage, "guesses": [(lab_hex(c), round(s, 3)) for c, s in (guessed or [])]}
 
 
-def claim_edges(member, lab, refs, usable):
+def claim_edges(member, lab, refs, usable, reach, near):
     """
     Where two painted areas meet, and along seams, the texture holds in-between colours that match no region. Left
     out, they keep the original paint and show up as light lines on a dark recolour. A texel whose colour is a mix of
@@ -293,14 +302,14 @@ def claim_edges(member, lab, refs, usable):
     """
     blend = np.zeros(usable.shape, bool)
     for i, a in enumerate(refs):
-        blend |= np.linalg.norm((lab - a)[..., 1:], axis=-1) < REGION_NEAR
+        blend |= np.linalg.norm((lab - a)[..., 1:], axis=-1) < near
         for b in refs[i + 1:]:
             t = np.clip(((lab - a) @ (b - a)) / max(float((b - a) @ (b - a)), 1e-9), 0, 1)
-            blend |= np.linalg.norm(lab - a - t[..., None] * (b - a), axis=-1) < REGION_NEAR
+            blend |= np.linalg.norm(lab - a - t[..., None] * (b - a), axis=-1) < near
     blend &= usable
     settled = member.max(-1) > 0.99
     out = member.copy()
-    for _ in range(EDGE_REACH):
+    for _ in range(reach):
         total, count = neighbours(out * settled[..., None], settled)
         grow = blend & ~settled & (count > 0)
         out[grow] = np.eye(out.shape[-1])[total[grow].argmax(-1)]
