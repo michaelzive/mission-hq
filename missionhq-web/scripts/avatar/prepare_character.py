@@ -30,10 +30,12 @@ CLIP_GUESSES = {
 }
 REGIONS = ("main", "trim", "accent")
 MAX_TEXTURE = 1024
-MASK_SIZE = 512
-MASK_LEVELS = 4  # 5 grey steps: soft edges, but a PNG that compresses to ~100 KB
+MASK_SIZE = 1024  # as sharp as the texture: Meshy packs suit and hair islands edge to edge, so a smaller mask mixes them
+MASK_LEVELS = 4  # 5 grey steps: soft edges, but a PNG that compresses well
 # Colour distance (CIELAB, lightness down-weighted so shading stays inside a region): full member below, out above.
 REGION_NEAR, REGION_FAR, LIGHTNESS_WEIGHT = 10.0, 18.0, 0.35
+EDGE_REACH = 4    # texels: how far a region grows into the blended pixels along its painted edges
+MARGIN = 16       # texels: how far the mask bleeds past each UV island, so filtering never mixes in empty texture
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_OUT = os.path.normpath(os.path.join(HERE, "..", "..", "projects", "kid", "public", "avatars", "3d"))
@@ -263,10 +265,8 @@ def make_mask(arm, meshes, pinned, path):
     member = 1 - np.clip((dist - REGION_NEAR) / (REGION_FAR - REGION_NEAR), 0, 1)
     member *= (dist == dist.min(-1, keepdims=True))            # a texel belongs to its nearest region only
     member *= usable[..., None]
-    blurred = member.copy()
-    for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-        blurred += np.roll(np.roll(member, dy, 0), dx, 1)
-    member = blurred / 5
+    member = claim_edges(member, lab, [r[0] for r in refs.values() if r is not None], usable)
+    member = bleed(member, covered, MARGIN)
     f = max(1, w // MASK_SIZE)
     small = member[: h // f * f, : w // f * f].reshape(h // f, f, w // f, f, 3).mean((1, 3))
     small = np.round(small * MASK_LEVELS) / MASK_LEVELS
@@ -276,9 +276,55 @@ def make_mask(arm, meshes, pinned, path):
     out.pixels.foreach_set(np.concatenate([small, np.ones(small.shape[:2] + (1,))], -1).astype(np.float32).ravel())
     out.filepath_raw, out.file_format = path, "PNG"
     out.save()
-    coverage = {r: round(float((member[..., i] > 0.5).sum() / max(usable.sum(), 1)), 3) for i, r in enumerate(REGIONS)}
+    coverage = {r: round(float(((member[..., i] > 0.5) & usable).sum() / max(usable.sum(), 1)), 3) for i, r in enumerate(REGIONS)}
     colours = {r: (to_hex(pinned[r]) + " (pinned)" if r in pinned else lab_hex(refs[r][0]) if refs[r] is not None else "none") for r in REGIONS}
     return {"path": path, "colours": colours, "coverage": coverage, "guesses": [(lab_hex(c), round(s, 3)) for c, s in (guessed or [])]}
+
+
+def claim_edges(member, lab, refs, usable):
+    """
+    Where two painted areas meet, and along seams, the texture holds in-between colours that match no region. Left
+    out, they keep the original paint and show up as light lines on a dark recolour. A texel whose colour is a mix of
+    two region colours (or a darker or lighter shade of one) joins the region next to it; badges and lights are other
+    colours, so they stay untouched.
+    """
+    blend = np.zeros(usable.shape, bool)
+    for i, a in enumerate(refs):
+        blend |= np.linalg.norm((lab - a)[..., 1:], axis=-1) < REGION_NEAR
+        for b in refs[i + 1:]:
+            t = np.clip(((lab - a) @ (b - a)) / max(float((b - a) @ (b - a)), 1e-9), 0, 1)
+            blend |= np.linalg.norm(lab - a - t[..., None] * (b - a), axis=-1) < REGION_NEAR
+    blend &= usable
+    settled = member.max(-1) > 0.99
+    out = member.copy()
+    for _ in range(EDGE_REACH):
+        total, count = neighbours(out * settled[..., None], settled)
+        grow = blend & ~settled & (count > 0)
+        out[grow] = np.eye(out.shape[-1])[total[grow].argmax(-1)]
+        settled |= grow
+    return out
+
+
+def bleed(member, covered, reach):
+    """Copies each UV island's edge values outwards into the unused texture around it."""
+    out, filled = member * covered[..., None], covered.copy()
+    for _ in range(reach):
+        total, count = neighbours(out, filled)
+        grow = ~filled & (count > 0)
+        out[grow] = total[grow] / count[grow][:, None]
+        filled |= grow
+    return out
+
+
+def neighbours(values, valid):
+    """Per texel: the sum of its valid neighbours' values, and how many there are."""
+    total, count = np.zeros_like(values), np.zeros(valid.shape)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            if dy or dx:
+                total += np.roll(values * valid[..., None], (dy, dx), (0, 1))
+                count += np.roll(valid, (dy, dx), (0, 1))
+    return total, count
 
 
 def base_colour_image(meshes):
@@ -297,6 +343,8 @@ def uv_coverage(meshes, arm, w, h):
     head_bones = {b.name for b in arm.pose.bones if b.name.split(":")[-1] in ("Head", "HeadTop_End", "headfront")}
     covered = np.zeros((h, w), bool)
     head = np.zeros((h, w), bool)
+    body = np.zeros((h, w), bool)
+    head_core = np.zeros((h, w), bool)
     for o in meshes:
         mesh = o.data
         groups = {g.index for g in o.vertex_groups if g.name in head_bones}
@@ -308,15 +356,22 @@ def uv_coverage(meshes, arm, w, h):
             inside = triangle(p, w, h)
             if inside is None:
                 continue
-            (y0, y1, x0, x1), hit = inside
+            (y0, y1, x0, x1), hit, core = inside
             covered[y0:y1, x0:x1] |= hit
             if hw[list(t.vertices)].mean() > 0.5:
                 head[y0:y1, x0:x1] |= hit
-    return covered, head
+                head_core[y0:y1, x0:x1] |= core
+            else:
+                body[y0:y1, x0:x1] |= hit
+    # Hair and suit islands touch in the texture: on the shared border only texels truly inside a head face are head.
+    return covered, head & (head_core | ~body)
 
 
 def triangle(p, w, h, grow=1.5):
-    """Texels inside a UV triangle (in pixels), grown ~1.5 px so seams don't leak; None if degenerate or off-image."""
+    """
+    Texels in a UV triangle (in pixels): grown ~1.5 px so seams don't leak, and strictly inside.
+    None if degenerate or off-image.
+    """
     x0, y0 = np.maximum(np.floor(p.min(0)).astype(int) - 2, 0)
     x1, y1 = np.minimum(np.ceil(p.max(0)).astype(int) + 2, [w - 1, h - 1])
     if x1 < x0 or y1 < y0:
@@ -329,7 +384,8 @@ def triangle(p, w, h, grow=1.5):
     l1 = ((by - cy) * (xs - cx) + (cx - bx) * (ys - cy)) / den
     l2 = ((cy - ay) * (xs - cx) + (ax - cx) * (ys - cy)) / den
     e = grow / max(abs(den) ** 0.5, 1)
-    return (y0, y1 + 1, x0, x1 + 1), (l1 >= -e) & (l2 >= -e) & (1 - l1 - l2 >= -e)
+    nearest = np.minimum(np.minimum(l1, l2), 1 - l1 - l2)
+    return (y0, y1 + 1, x0, x1 + 1), nearest >= -e, nearest >= 0
 
 
 def cluster(samples, k=6, iterations=20, seed=7):

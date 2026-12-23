@@ -76,9 +76,11 @@ uniform vec3 regionRef;`)
   vec3 rw = texture2D(regionMask, vMapUv).rgb * regionOn;
   float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
   vec3 shade = min(vec3(lum) / max(regionRef, vec3(1e-3)), vec3(${MAX_SHADE}));
-  diffuseColor.rgb = mix(diffuseColor.rgb, regionColour[0] * shade.x, rw.x);
-  diffuseColor.rgb = mix(diffuseColor.rgb, regionColour[1] * shade.y, rw.y);
-  diffuseColor.rgb = mix(diffuseColor.rgb, regionColour[2] * shade.z, rw.z);
+  // Weighted sum, not one mix after another: where two regions meet (half each) none of the original paint may show.
+  float rwSum = rw.x + rw.y + rw.z;
+  rw /= max(rwSum, 1.0);
+  diffuseColor.rgb = diffuseColor.rgb * max(1.0 - rwSum, 0.0)
+    + regionColour[0] * shade.x * rw.x + regionColour[1] * shade.y * rw.y + regionColour[2] * shade.z * rw.z;
 #endif`);
     };
     material.customProgramCacheKey = () => 'region-tint';
