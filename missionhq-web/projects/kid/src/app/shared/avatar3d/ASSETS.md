@@ -42,7 +42,8 @@ Two ways, depending on how the character is textured.
 the colour texture, whose red/green/blue channels mark main/trim/accent (white = fully that region, black = untouched).
 Point the manifest's `regionMask` at it. Inside a region the texture's colour is replaced by the kid's colour, scaled
 by how light that pixel is compared with the region's average, so shading and printed detail survive. Keep skin, eyes
-and hair out of every channel. 512×512 with a few grey levels is plenty (~110 KB).
+and hair out of every channel. Make it as large as the colour texture (1024×1024, ~220 KB with a few
+grey levels) and let each area bleed past its UV island: a smaller or tighter mask leaves light lines along the seams.
 The space explorer's mask was made by sorting texture pixels by colour (white → main, vivid orange → trim,
 charcoal → accent) and blanking every face the Head bone moves.
 
