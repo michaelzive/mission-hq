@@ -225,6 +225,20 @@ class EngagementIT {
         assertThatThrownBy(() -> undo.undo(dad, kid.getId(), oops)).hasMessageContaining("already undone");
     }
 
+    @Test void undoingABonusLeavesAnIdenticalOnesCelebrationAlone() {
+        var kid = newKid();
+        var first = ledger.award(kid, 15, PointEntry.Type.BONUS, null, "HQ impressed", dad.getId());
+        celebrations.bonus(kid, first.getId(), 15, "HQ impressed");
+        celebrations.ack(kid.getId(), celebrations.unplayed(kid.getId()).getFirst().getId());
+        var second = ledger.award(reload(kid), 15, PointEntry.Type.BONUS, null, "HQ impressed", dad.getId());
+        celebrations.bonus(kid, second.getId(), 15, "HQ impressed");
+
+        undo.undo(dad, kid.getId(), first.getId());
+        assertThat(celebrations.unplayed(kid.getId())).hasSize(1);
+        undo.undo(dad, kid.getId(), second.getId());
+        assertThat(celebrations.unplayed(kid.getId())).isEmpty();
+    }
+
     @Test void undoingAParentLoggedMissionOpensItAgainForTheKid() {
         var kid = newKid();
         var dishes = mission(kid, "Dishes", 10, Behaviour.Kind.DAILY, false);

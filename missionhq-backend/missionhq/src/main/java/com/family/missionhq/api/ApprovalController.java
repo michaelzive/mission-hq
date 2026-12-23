@@ -116,8 +116,8 @@ public class ApprovalController {
     public void bonus(@PathVariable Long id, @RequestBody Bonus body) {
         var parent = current.get();
         var kid = current.kid(id);
-        ledger.award(kid, body.points(), PointEntry.Type.BONUS, null, body.reason(), parent.getId());
-        celebrations.bonus(kid, body.points(), body.reason());
+        var entry = ledger.award(kid, body.points(), PointEntry.Type.BONUS, null, body.reason(), parent.getId());
+        celebrations.bonus(kid, entry.getId(), body.points(), body.reason());
         events.publishEvent(PushRequested.kid(kid.getId(), "Surprise from HQ", "+" + body.points() + " · " + body.reason(), "/hq"));
     }
 
