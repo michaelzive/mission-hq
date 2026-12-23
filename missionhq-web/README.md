@@ -54,8 +54,9 @@ Quick test without deploying: `npm run build`, serve `dist/parent/browser` on `l
 
 ## Parent app (`projects/parent`)
 Sign in with the Basic-auth parent from `application.yml` (default `dad@example.com` / `change-me`).
-- **Approvals**: mission reports (approve with a +0/+5/+15 bonus, or send back with a note) and reward suggestions (rate-derived price pre-filled, editable, tier chips). Exchange rate editor at the top.
-- **Kids**: rank/balance/streak per kid, surprise bonuses with a reason, and pairing-code generation for tablets.
+- **Approvals**: mission reports (approve with a +0/+5/+15 bonus, send back with a note, or reject for good) and reward suggestions (rate-derived price pre-filled, editable, tier chips). Exchange rate editor at the top.
+- **Missions**: daily, weekly and one-day bonus missions, with an optional description and first/last day.
+- **Kids**: rank/balance/streak per kid, surprise bonuses with a reason, undoing points given by mistake, and pairing-code generation for tablets.
 Requires `HouseholdController` from the updated backend zip (`GET /household`, `GET /kids`).
 
 ## Next

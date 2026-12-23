@@ -21,10 +21,15 @@ public class Behaviour {
     @Enumerated(EnumType.STRING) private Kind kind = Kind.DAILY;
     private boolean requiresPhoto = true;
     private LocalDate bonusDate;
+    /** First and last day it shows, inclusive; null = open-ended. Not used by a BONUS, which has its one date. */
+    private LocalDate startDate;
+    private LocalDate endDate;
     private boolean active = true;
 
     public boolean visibleOn(LocalDate date) {
-        return active && (kind != Kind.BONUS || date.equals(bonusDate));
+        if (!active) return false;
+        if (kind == Kind.BONUS) return date.equals(bonusDate);
+        return (startDate == null || !date.isBefore(startDate)) && (endDate == null || !date.isAfter(endDate));
     }
 
     public boolean isFor(Long kidId) {

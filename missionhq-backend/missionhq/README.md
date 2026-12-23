@@ -30,7 +30,7 @@ curl -H "Authorization: Device dev-token-viper" localhost:8080/api/v1/me/celebra
 ```
 household/    Household, Parent, exchange rate
 kid/          Kid, Device pairing
-mission/      Behaviour (templates), MissionCompletion (submit / approve / send back), streaks
+mission/      Behaviour (templates), MissionCompletion (submit / approve / send back / reject), streaks, undoing awards
 ledger/       PointEntry (append-only) + LedgerService, the only writer of points
 rank/         RankDefinition ladder + RankService (listens to PointsAwarded)
 celebration/  Celebration queue the kid app drains and acks
@@ -59,7 +59,7 @@ there is no sign-up or invite flow yet.
 `PhotoStorage` presigns uploads and views; Spring never handles image bytes.
 - `missionhq.storage.type=local` (default): files under `./data/photos`, served by `PhotoController` at `/api/v1/photos/**` behind HMAC-signed, expiring URLs. Set `PUBLIC_BASE_URL` to whatever the tablets can reach (e.g. `http://192.168.1.20:8080`) so the signed URLs resolve on the LAN.
 - `missionhq.storage.type=s3`: any S3-compatible bucket. Cloudflare R2: `S3_ENDPOINT=https://<account>.r2.cloudflarestorage.com`, `S3_REGION=auto`; OCI Object Storage: its S3 compatibility endpoint. Set a CORS rule on the bucket allowing `PUT` from the kid app origin.
-- Flow: kid app `POST /me/missions/{behaviourId}/photo-url` → `PUT` the JPEG to `url` with the returned headers → `POST .../submit` with `photoKey`. Parent queue returns `photoUrl` (30-minute view link). Send-back deletes the photo; `PhotoPurgeJob` deletes approved photos after `photo-ttl-days`.
+- Flow: kid app `POST /me/missions/{behaviourId}/photo-url` → `PUT` the JPEG to `url` with the returned headers → `POST .../submit` with `photoKey`. Parent queue returns `photoUrl` (30-minute view link). Send-back and reject delete the photo; `PhotoPurgeJob` deletes approved photos after `photo-ttl-days`.
 
 ## Deploying
 Cloud Run per branch via `.github/workflows/backend-deploy.yml`; the full runbook (Postgres, R2, GCP, GitHub environments, Pages) is [`DEPLOY.md`](../../DEPLOY.md) at the repo root. The `Dockerfile` is a plain JRE image, so it also runs anywhere else that takes a container — only Cloud Run is automated.
@@ -68,7 +68,7 @@ Cloud Run per branch via `.github/workflows/backend-deploy.yml`; the full runboo
 Web Push with VAPID via `nl.martijndwars:web-push`. Generate keys once (`java -cp target/classes:... com.family.missionhq.push.VapidKeyGen`, or `npx web-push generate-vapid-keys`) and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Without a public key, push is silently disabled.
 - Subscriptions: `POST /me/push/subscribe` (kid device), `POST /push/subscribe` (parent), `DELETE` to remove; `GET /push/public-key` is open.
 - Services publish `PushRequested` inside their transaction; `PushService` delivers after commit, asynchronously, and drops subscriptions that come back 404/410.
-- Events: mission submitted → parents; approved / sent back / bonus / suggestion approved → the kid; suggestion / redemption / rank-up → parents; rank-up → siblings.
+- Events: mission submitted → parents; approved / sent back / rejected / bonus / suggestion approved → the kid; suggestion / redemption / rank-up → parents; rank-up → siblings.
 - Payload uses the ngsw `notification` shape with `onActionClick`, so tapping opens `/hq`, `/shop`, `/approvals` etc. in the installed app.
 
 ## Squad (`squad/`)

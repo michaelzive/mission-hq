@@ -165,8 +165,8 @@ class EngagementIT {
         p = parents.save(p);
         var busy = kidService.create(hh.getId(), "Busy", "HERO");
         var done = kidService.create(hh.getId(), "Done", "HERO");
-        behaviours.create(p, busy, new BehaviourService.Input("Feed the dog", null, 10, Behaviour.Kind.DAILY, true, null, true));
-        var tidy = behaviours.create(p, done, new BehaviourService.Input("Tidy up", null, 10, Behaviour.Kind.DAILY, false, null, true));
+        behaviours.create(p, busy, new BehaviourService.Input("Feed the dog", null, 10, Behaviour.Kind.DAILY, true, null, null, null, true));
+        var tidy = behaviours.create(p, done, new BehaviourService.Input("Tidy up", null, 10, Behaviour.Kind.DAILY, false, null, null, null, true));
         at(WED, 17, 0);
         missions.submit(done, tidy.getId(), WED, null);
 
@@ -267,12 +267,29 @@ class EngagementIT {
 
     @Test void aDescriptionReachesTheKidsCard() {
         var kid = newKid();
-        var room = behaviours.create(dad, kid, new BehaviourService.Input("Tidy room", " Floor clear, bed made.\nClothes away. ", 10, Behaviour.Kind.DAILY, false, null, true));
+        var room = behaviours.create(dad, kid, new BehaviourService.Input("Tidy room", " Floor clear, bed made.\nClothes away. ", 10, Behaviour.Kind.DAILY, false, null, null, null, true));
         assertThat(card(kid, room, WED).description()).isEqualTo("Floor clear, bed made.\nClothes away.");
-        assertThatThrownBy(() -> behaviours.create(dad, kid, new BehaviourService.Input("Long", "x".repeat(501), 10, Behaviour.Kind.DAILY, false, null, true)))
+        assertThatThrownBy(() -> behaviours.create(dad, kid, new BehaviourService.Input("Long", "x".repeat(501), 10, Behaviour.Kind.DAILY, false, null, null, null, true)))
                 .hasMessageContaining("500 characters");
     }
 
+    @Test void aMissionShowsFromItsStartDateThroughItsEndDate() {
+        var kid = newKid();
+        var b = behaviours.create(dad, kid, new BehaviourService.Input("Holiday reading", null, 10, Behaviour.Kind.DAILY, false, null, TUE, WED, true));
+        assertThat(shows(kid, b, MON)).isFalse();
+        assertThat(shows(kid, b, TUE)).isTrue();
+        assertThat(shows(kid, b, WED)).isTrue();
+        assertThat(shows(kid, b, WED.plusDays(1))).isFalse();
+        at(WED.plusDays(1), 10, 0);
+        assertThatThrownBy(() -> missions.submit(kid, b.getId(), WED.plusDays(1), null)).hasMessageContaining("not available");
+        missions.submit(kid, b.getId(), WED, null);                       // its last day can still be reported late
+        assertThatThrownBy(() -> behaviours.create(dad, kid, new BehaviourService.Input("Backwards", null, 10, Behaviour.Kind.DAILY, false, null, WED, TUE, true)))
+                .hasMessageContaining("before the start");
+    }
+
+    private boolean shows(Kid kid, Behaviour b, LocalDate date) {
+        return missions.cardsFor(kid, date).stream().anyMatch(c -> c.behaviourId().equals(b.getId()));
+    }
     private UndoService.Award award(Kid kid, PointEntry.Type type) {
         return undo.recentAwards(kid).stream().filter(a -> a.type() == type && !a.undone()).findFirst().orElseThrow();
     }
@@ -284,7 +301,7 @@ class EngagementIT {
     private Kid newKid() { return kidService.create(dad.getHouseholdId(), "K" + System.nanoTime() % 100000, "AIRSOFT"); }
     private Kid reload(Kid kid) { return kids.findById(kid.getId()).orElseThrow(); }
     private Behaviour mission(Kid kid, String title, int points, Behaviour.Kind kind, boolean photo) {
-        return behaviours.create(dad, kid, new BehaviourService.Input(title, null, points, kind, photo, null, true));
+        return behaviours.create(dad, kid, new BehaviourService.Input(title, null, points, kind, photo, null, null, null, true));
     }
     private MissionService.MissionCard card(Kid kid, Behaviour b, LocalDate date) {
         return missions.cardsFor(kid, date).stream().filter(c -> c.behaviourId().equals(b.getId())).findFirst().orElseThrow();
