@@ -80,7 +80,7 @@ class TenancyIT {
     @Test void missionsAreScopedToTheParentsHousehold() {
         var stranger = strangerParent();
         var home = parents.findByEmail("dad@example.com").orElseThrow();
-        var input = new BehaviourService.Input(" Feed the dog ", null, 10, Behaviour.Kind.DAILY, false, null, true);
+        var input = new BehaviourService.Input(" Feed the dog ", null, 10, Behaviour.Kind.DAILY, false, null, null, null, true);
         var b = behaviourService.create(stranger, null, input);
 
         assertThat(b.getTitle()).isEqualTo("Feed the dog");
@@ -88,7 +88,7 @@ class TenancyIT {
         assertThat(behaviourService.forHousehold(home)).extracting(Behaviour::getId).doesNotContain(b.getId());
         assertThatThrownBy(() -> behaviourService.update(home, b.getId(), null, input))
                 .isInstanceOf(DomainException.class).extracting("status").isEqualTo(HttpStatus.NOT_FOUND);
-        assertThatThrownBy(() -> behaviourService.create(stranger, null, new BehaviourService.Input("Test", null, 30, Behaviour.Kind.BONUS, true, null, true)))
+        assertThatThrownBy(() -> behaviourService.create(stranger, null, new BehaviourService.Input("Test", null, 30, Behaviour.Kind.BONUS, true, null, null, null, true)))
                 .isInstanceOf(DomainException.class).hasMessageContaining("needs a date");
     }
 
@@ -97,9 +97,9 @@ class TenancyIT {
         var alpha = kidService.create(stranger.getHouseholdId(), "Alpha", "AIRSOFT");
         var bravo = kidService.create(stranger.getHouseholdId(), "Bravo", "HERO");
         var today = LocalDate.now();
-        var everyone = behaviourService.create(stranger, null, new BehaviourService.Input("Homework", null, 10, Behaviour.Kind.DAILY, false, null, true));
+        var everyone = behaviourService.create(stranger, null, new BehaviourService.Input("Homework", null, 10, Behaviour.Kind.DAILY, false, null, null, null, true));
         // needs a photo, so a report waits for a parent instead of being approved on the spot
-        var piano = behaviourService.create(stranger, alpha, new BehaviourService.Input("Piano", null, 15, Behaviour.Kind.DAILY, true, null, true));
+        var piano = behaviourService.create(stranger, alpha, new BehaviourService.Input("Piano", null, 15, Behaviour.Kind.DAILY, true, null, null, null, true));
 
         assertThat(missions.cardsFor(alpha, today)).extracting(MissionService.MissionCard::behaviourId, MissionService.MissionCard::forMe)
                 .containsExactlyInAnyOrder(tuple(everyone.getId(), false), tuple(piano.getId(), true));
@@ -108,11 +108,11 @@ class TenancyIT {
                 .isInstanceOf(DomainException.class).hasMessageContaining("not available");
         assertThatThrownBy(() -> missions.submit(bravo, piano.getId(), today, null))
                 .isInstanceOf(DomainException.class).hasMessageContaining("not available");
-        assertThatThrownBy(() -> behaviourService.create(stranger, kids.findById(1L).orElseThrow(), new BehaviourService.Input("Piano", null, 15, Behaviour.Kind.DAILY, false, null, true)))
+        assertThatThrownBy(() -> behaviourService.create(stranger, kids.findById(1L).orElseThrow(), new BehaviourService.Input("Piano", null, 15, Behaviour.Kind.DAILY, false, null, null, null, true)))
                 .isInstanceOf(DomainException.class).extracting("status").isEqualTo(HttpStatus.NOT_FOUND);
 
         var report = missions.submit(alpha, piano.getId(), today, "photo");
-        behaviourService.update(stranger, piano.getId(), bravo, new BehaviourService.Input("Piano", null, 15, Behaviour.Kind.DAILY, true, null, true));
+        behaviourService.update(stranger, piano.getId(), bravo, new BehaviourService.Input("Piano", null, 15, Behaviour.Kind.DAILY, true, null, null, null, true));
         assertThat(missions.cardsFor(alpha, today)).extracting(MissionService.MissionCard::behaviourId).doesNotContain(piano.getId());
         assertThat(missions.cardsFor(bravo, today)).extracting(MissionService.MissionCard::behaviourId).contains(piano.getId());
         missions.approve(report.getId(), stranger, 0);

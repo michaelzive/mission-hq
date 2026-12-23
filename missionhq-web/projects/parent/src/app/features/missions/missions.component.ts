@@ -1,11 +1,11 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Behaviour, BehaviourInput, BehaviourKind, KidSummary, ParentApi } from 'shared';
 
 const EVERYONE = 0;
 /** New missions default to no photo: the kid taps "done" and the points land straight away. Tick "photo" where you want proof. */
-const blank = (kidId: number): BehaviourInput => ({ kidId, title: '', description: null, points: 10, kind: 'DAILY', requiresPhoto: false, bonusDate: null, active: true });
+const blank = (kidId: number): BehaviourInput => ({ kidId, title: '', description: null, points: 10, kind: 'DAILY', requiresPhoto: false, bonusDate: null, startDate: null, endDate: null, active: true });
 const KIND_LABEL: Record<BehaviourKind, string> = { DAILY: 'Daily', WEEKLY: 'Weekly', BONUS: 'Bonus' };
 
 /**
@@ -14,10 +14,10 @@ const KIND_LABEL: Record<BehaviourKind, string> = { DAILY: 'Daily', WEEKLY: 'Wee
  */
 @Component({
   selector: 'parent-missions',
-  imports: [FormsModule, NgTemplateOutlet],
+  imports: [FormsModule, DatePipe, NgTemplateOutlet],
   template: `
     <h1>Missions</h1>
-    <p class="muted">A mission is for everyone or for one kid. Daily ones can be done once a day by each kid who sees them, weekly ones once a week (Monday to Sunday); a bonus mission only shows on its date.</p>
+    <p class="muted">A mission is for everyone or for one kid. Daily ones can be done once a day by each kid who sees them, weekly ones once a week (Monday to Sunday); a bonus mission only shows on its date. Give a daily or weekly one a first or last day to have it start or stop by itself.</p>
     <p class="muted">Missions without a photo are trusted: the kid taps "done" and gets the points straight away. Ask for a photo where you want to check first; those wait in Approvals.</p>
     @if (error(); as e) { <p class="error">{{ e }}</p> }
 
@@ -43,7 +43,7 @@ const KIND_LABEL: Record<BehaviourKind, string> = { DAILY: 'Daily', WEEKLY: 'Wee
     @if (toast(); as t) { <div class="toast">{{ t }}</div> }
 
     <ng-template #card let-m>
-      <article class="card" [class.off]="!m.active">
+      <article class="card" [class.off]="!m.active || phase(m) === 'ended'">
         @if (editing() === m.id) {
           <ng-container *ngTemplateOutlet="form; context: { $implicit: edit, set: setEdit }" />
           <div class="row">
@@ -57,6 +57,9 @@ const KIND_LABEL: Record<BehaviourKind, string> = { DAILY: 'Daily', WEEKLY: 'Wee
               @if (m.description) { <p class="desc">{{ m.description }}</p> }
               <div class="muted">
                 {{ m.kind === 'BONUS' ? 'Bonus on ' + m.bonusDate : kindLabel(m) }} · {{ m.requiresPhoto ? 'photo, you approve' : 'no photo, approved straight away' }}
+                @if (m.startDate) { · from {{ m.startDate | date:'d MMM y' }} }
+                @if (m.endDate) { · until {{ m.endDate | date:'d MMM y' }} }
+                @if (phase(m); as p) { · <b>{{ p }}</b> }
                 @if (!m.active) { · <b>retired</b> }
               </div>
             </div>
@@ -89,9 +92,13 @@ const KIND_LABEL: Record<BehaviourKind, string> = { DAILY: 'Daily', WEEKLY: 'Wee
         </select>
         @if (model().kind === 'BONUS') {
           <input type="date" [ngModel]="model().bonusDate" (ngModelChange)="set({ bonusDate: $event || null })" />
+        } @else {
+          <label class="date muted">First day <input type="date" [ngModel]="model().startDate" (ngModelChange)="set({ startDate: $event || null })" /></label>
+          <label class="date muted">Last day <input type="date" [min]="model().startDate ?? ''" [ngModel]="model().endDate" (ngModelChange)="set({ endDate: $event || null })" /></label>
         }
         <label class="check"><input type="checkbox" [ngModel]="model().requiresPhoto" (ngModelChange)="set({ requiresPhoto: $event })" /> Photo required (you approve it)</label>
       </div>
+      @if (backwards(model())) { <p class="error">The last day is before the first day.</p> }
     </ng-template>
   `,
   styles: `
@@ -108,6 +115,7 @@ const KIND_LABEL: Record<BehaviourKind, string> = { DAILY: 'Daily', WEEKLY: 'Wee
     .title { flex: 1; min-width: 200px; }
     .desc { font-size: 14px; white-space: pre-line; margin: 2px 0 4px; overflow-wrap: anywhere; }
     .pts-in { width: 80px; }
+    .date { display: flex; align-items: center; gap: 6px; }
     .check { display: flex; align-items: center; gap: 6px; font-size: 14px; }
     .check input { width: auto; }
     .link { background: none; border: 0; color: #666; font: 700 13px inherit; cursor: pointer; }
@@ -141,7 +149,14 @@ export class MissionsComponent implements OnInit {
     } catch { this.error.set('Could not load missions.'); }
   }
 
-  valid(b: BehaviourInput) { return b.title.trim().length > 0 && b.points > 0 && (b.kind !== 'BONUS' || !!b.bonusDate); }
+  valid(b: BehaviourInput) { return b.title.trim().length > 0 && b.points > 0 && (b.kind !== 'BONUS' || !!b.bonusDate) && !this.backwards(b); }
+  /** ISO dates compare as text. */
+  backwards(b: BehaviourInput) { return b.kind !== 'BONUS' && !!b.startDate && !!b.endDate && b.endDate < b.startDate; }
+  /** Why an active mission isn't on the tablets today, going by this phone's date. */
+  phase(m: Behaviour) {
+    const today = new Intl.DateTimeFormat('en-CA').format(new Date());
+    return m.startDate && today < m.startDate ? 'not started yet' : m.endDate && today > m.endDate ? 'ended' : null;
+  }
   startEdit(m: Behaviour) { const { id, callsign, ...rest } = m; this.edit.set({ ...rest, kidId: m.kidId ?? EVERYONE }); this.editing.set(m.id); }
 
   async add() {
@@ -150,7 +165,7 @@ export class MissionsComponent implements OnInit {
     try {
       const m = await this.api.createBehaviour(this.clean(this.draft()));
       this.draft.set(blank(this.draft().kidId ?? EVERYONE));
-      this.showToast(`"${m.title}" added — it's on ${m.callsign ? m.callsign + "'s tablet" : 'the tablets'} from now`);
+      this.showToast(`"${m.title}" added — it's on ${m.callsign ? m.callsign + "'s tablet" : 'the tablets'} ${this.phase(m) ? 'from ' + m.startDate : 'from now'}`);
       await this.refresh();
     } catch { this.error.set('Could not add that mission.'); }
     finally { this.busy.set(false); }
@@ -171,6 +186,6 @@ export class MissionsComponent implements OnInit {
   }
 
   /** Form state uses 0 for "everyone"; the API wants null. */
-  private clean(b: BehaviourInput): BehaviourInput { return { ...b, kidId: b.kidId || null, title: b.title.trim(), description: b.description?.trim() || null, bonusDate: b.kind === 'BONUS' ? b.bonusDate : null }; }
+  private clean(b: BehaviourInput): BehaviourInput { return { ...b, kidId: b.kidId || null, title: b.title.trim(), description: b.description?.trim() || null, bonusDate: b.kind === 'BONUS' ? b.bonusDate : null, startDate: b.kind === 'BONUS' ? null : b.startDate, endDate: b.kind === 'BONUS' ? null : b.endDate }; }
   private showToast(msg: string) { this.toast.set(msg); setTimeout(() => this.toast.set(null), 2500); }
 }

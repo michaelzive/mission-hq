@@ -56,8 +56,8 @@ export interface Award { id: number; points: number; type: 'MISSION' | 'BONUS' |
 export interface KidInput { callsign: string; themeCode: ThemeCode; }
 export const THEME_CODES: ThemeCode[] = ['AIRSOFT', 'HERO'];
 export type BehaviourKind = 'DAILY' | 'WEEKLY' | 'BONUS';
-/** kidId/callsign are null for a mission every kid sees. */
-export interface Behaviour { id: number; kidId: number | null; callsign: string | null; title: string; description: string | null; points: number; kind: BehaviourKind; requiresPhoto: boolean; bonusDate: string | null; active: boolean; }
+/** kidId/callsign are null for a mission every kid sees. startDate/endDate: first and last day it shows, null = open-ended; unused by BONUS. */
+export interface Behaviour { id: number; kidId: number | null; callsign: string | null; title: string; description: string | null; points: number; kind: BehaviourKind; requiresPhoto: boolean; bonusDate: string | null; startDate: string | null; endDate: string | null; active: boolean; }
 /** kidId null = every kid in the household. */
 export type BehaviourInput = Omit<Behaviour, 'id' | 'callsign'>;
 export const REWARD_CATEGORIES: RewardCategory[] = ['GEAR', 'GAME_TIME', 'OUTING', 'TREAT', 'OTHER'];

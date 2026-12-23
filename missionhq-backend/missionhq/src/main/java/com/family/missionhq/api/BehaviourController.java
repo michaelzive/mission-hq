@@ -26,16 +26,17 @@ public class BehaviourController {
     private final KidRepository kids;
 
     /** kidId/callsign are null for a mission every kid sees. */
-    public record BehaviourView(Long id, Long kidId, String callsign, String title, String description, int points, Behaviour.Kind kind, boolean requiresPhoto, LocalDate bonusDate, boolean active) {
+    public record BehaviourView(Long id, Long kidId, String callsign, String title, String description, int points, Behaviour.Kind kind, boolean requiresPhoto, LocalDate bonusDate,
+                                LocalDate startDate, LocalDate endDate, boolean active) {
         static BehaviourView of(Behaviour b, Map<Long, String> callsigns) {
-            return new BehaviourView(b.getId(), b.getKidId(), callsigns.get(b.getKidId()), b.getTitle(), b.getDescription(), b.getPoints(), b.getKind(), b.isRequiresPhoto(), b.getBonusDate(), b.isActive());
+            return new BehaviourView(b.getId(), b.getKidId(), callsigns.get(b.getKidId()), b.getTitle(), b.getDescription(), b.getPoints(), b.getKind(), b.isRequiresPhoto(), b.getBonusDate(), b.getStartDate(), b.getEndDate(), b.isActive());
         }
     }
 
     /** kidId null = every kid in the household. */
     public record BehaviourInput(Long kidId, @NotBlank @Size(max = 80) String title, @Size(max = 500) String description, @Positive int points, @NotNull Behaviour.Kind kind,
-                                 boolean requiresPhoto, LocalDate bonusDate, boolean active) {
-        BehaviourService.Input toInput() { return new BehaviourService.Input(title, description, points, kind, requiresPhoto, bonusDate, active); }
+                                 boolean requiresPhoto, LocalDate bonusDate, LocalDate startDate, LocalDate endDate, boolean active) {
+        BehaviourService.Input toInput() { return new BehaviourService.Input(title, description, points, kind, requiresPhoto, bonusDate, startDate, endDate, active); }
     }
 
     @GetMapping

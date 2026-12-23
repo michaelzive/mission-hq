@@ -15,7 +15,8 @@ import java.util.List;
 public class BehaviourService {
     private final BehaviourRepository behaviours;
 
-    public record Input(String title, String description, int points, Behaviour.Kind kind, boolean requiresPhoto, LocalDate bonusDate, boolean active) {}
+    public record Input(String title, String description, int points, Behaviour.Kind kind, boolean requiresPhoto, LocalDate bonusDate,
+                        LocalDate startDate, LocalDate endDate, boolean active) {}
 
     @Transactional(readOnly = true)
     public List<Behaviour> forHousehold(Parent parent) {
@@ -49,13 +50,17 @@ public class BehaviourService {
         if (in.points() <= 0) throw DomainException.badRequest("points must be positive");
         if (in.kind() == null) throw DomainException.badRequest("kind is required");
         if (in.kind() == Behaviour.Kind.BONUS && in.bonusDate() == null) throw DomainException.badRequest("a bonus mission needs a date");
+        var bonus = in.kind() == Behaviour.Kind.BONUS;
+        if (!bonus && in.startDate() != null && in.endDate() != null && in.endDate().isBefore(in.startDate())) throw DomainException.badRequest("the end date is before the start date");
         b.setKidId(kid == null ? null : kid.getId());
         b.setTitle(title);
         b.setDescription(description);
         b.setPoints(in.points());
         b.setKind(in.kind());
         b.setRequiresPhoto(in.requiresPhoto());
-        b.setBonusDate(in.kind() == Behaviour.Kind.BONUS ? in.bonusDate() : null);
+        b.setBonusDate(bonus ? in.bonusDate() : null);
+        b.setStartDate(bonus ? null : in.startDate());
+        b.setEndDate(bonus ? null : in.endDate());
         b.setActive(in.active());
     }
 }
