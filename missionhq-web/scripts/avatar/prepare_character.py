@@ -11,6 +11,7 @@ the texture's most common colours (printed, so a bad guess is easy to spot); pin
 Sockets are placed from the body's measurements; nudge one with --nudge head=up:0.02,scale:1.2 (metres, from the
 character's point of view: right/up/forward). If a recolour leaves rims of the old paint, the texture's edges are
 blurrier than usual: raise --edges (default 1), and name any colour that must stay as it is with --keep '#1a2c51'.
+A hat or headband painted like the outfit recolours with it only when its region is named: --head-regions main.
 """
 import argparse
 import os
@@ -60,7 +61,7 @@ def main():
     arm.data.pose_position = "REST"
     bpy.context.view_layer.update()
     sockets = add_sockets(arm, meshes, args.nudge)
-    mask = None if args.no_mask else make_mask(arm, meshes, args.region, args.keep, args.edges, os.path.join(args.out, f"{args.id}-regions.png"))
+    mask = None if args.no_mask else make_mask(arm, meshes, args.region, args.keep, args.edges, args.head_regions, os.path.join(args.out, f"{args.id}-regions.png"))
     arm.data.pose_position = "POSE"
 
     glb = os.path.join(args.out, f"{args.id}.glb")
@@ -81,6 +82,7 @@ def parse_args():
     p.add_argument("--clip", nargs="*", default=[], metavar="MOVE=CLIP")
     p.add_argument("--region", nargs="*", default=[], metavar="REGION=#RRGGBB")
     p.add_argument("--keep", nargs="*", default=[], metavar="#RRGGBB", help="body colours that never recolour")
+    p.add_argument("--head-regions", nargs="*", default=[], choices=REGIONS, help="regions that also cover the head, for hats")
     p.add_argument("--edges", type=float, default=1, help="how far regions reach into blurry painted edges (1-3)")
     p.add_argument("--nudge", nargs="*", default=[], metavar="SOCKET=right:M,up:M,forward:M,scale:X")
     p.add_argument("--no-mask", action="store_true", help="skip the colour-region mask")
@@ -237,10 +239,11 @@ def vertices(meshes, arm):
 
 # ---- colour-region mask -----------------------------------------------------------------------------------------
 
-def make_mask(arm, meshes, pinned, keep, edges, path):
+def make_mask(arm, meshes, pinned, keep, edges, head_regions, path):
     """
     Writes an RGB mask (main/trim/accent) in the texture's UV layout: each texel joins the region whose colour it is
-    closest to, if close enough. Everything the head moves (skin, eyes, hair) is left out of every region.
+    closest to, if close enough. Everything the head moves (skin, eyes, hair) is left out of every region, except texels
+    painted like one of head_regions (a hat).
     """
     image = base_colour_image(meshes)
     if not image:
@@ -274,6 +277,9 @@ def make_mask(arm, meshes, pinned, keep, edges, path):
         usable &= ~((kept < REGION_NEAR) & (kept < nearest_region))
 
     dist = np.stack([np.linalg.norm(lab - refs[r][0], axis=-1) if refs[r] is not None else np.full((h, w), 1e9) for r in REGIONS], -1)
+    for r in head_regions:
+        i = REGIONS.index(r)
+        usable |= covered & head & (dist.argmin(-1) == i) & (dist[..., i] < REGION_FAR)
     member = 1 - np.clip((dist - REGION_NEAR) / (REGION_FAR - REGION_NEAR), 0, 1)
     member *= (dist == dist.min(-1, keepdims=True))            # a texel belongs to its nearest region only
     member *= usable[..., None]
