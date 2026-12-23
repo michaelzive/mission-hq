@@ -54,8 +54,8 @@ public class StreakService {
         for (int m = MILESTONE_DAYS; m <= days.size(); m += MILESTONE_DAYS) {
             var reachedOn = days.get(m - 1);
             if (kid.getStreakBonusThrough() != null && !reachedOn.isAfter(kid.getStreakBonusThrough())) continue;
-            ledger.award(kid, MILESTONE_BONUS, PointEntry.Type.STREAK_BONUS, null, m + " day streak", parentId);
-            celebrations.streak(kid, m, MILESTONE_BONUS);
+            var bonus = ledger.award(kid, MILESTONE_BONUS, PointEntry.Type.STREAK_BONUS, null, m + " day streak", parentId);
+            celebrations.streak(kid, bonus.getId(), m, MILESTONE_BONUS);
             kid.setStreakBonusThrough(reachedOn);
         }
         kids.save(kid);

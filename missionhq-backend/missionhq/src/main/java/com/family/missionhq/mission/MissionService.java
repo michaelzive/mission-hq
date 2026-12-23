@@ -178,8 +178,8 @@ public class MissionService {
         ledger.award(kid, points, PointEntry.Type.MISSION, c.getId(), b.getTitle(), reviewer);
         celebrations.missionApproved(kid, c.getId(), points, b.getId());
         if (extraBonus > 0) {
-            ledger.award(kid, extraBonus, PointEntry.Type.BONUS, c.getId(), "HQ impressed", reviewer);
-            celebrations.bonus(kid, extraBonus, "HQ impressed");
+            var bonus = ledger.award(kid, extraBonus, PointEntry.Type.BONUS, c.getId(), "HQ impressed", reviewer);
+            celebrations.bonus(kid, bonus.getId(), extraBonus, "HQ impressed");
         }
         if (c.isLoggedByParent()) return;   // the caller sends its own push; the streak is for missions the kid reported
         streaks.afterApproval(kid, reviewer);

@@ -54,9 +54,9 @@ public class UndoService {
     private void reverse(Kid kid, PointEntry e, Parent parent) {
         ledger.reverse(kid, e, parent.getId());
         switch (e.getType()) {
-            case MISSION -> celebrations.withdrawMission(kid, e.getRefId());
-            case STREAK_BONUS -> celebrations.withdraw(kid, Celebration.Type.STREAK, e.getPoints(), e.getReason());
-            default -> celebrations.withdraw(kid, Celebration.Type.BONUS, e.getPoints(), e.getReason());
+            case MISSION -> celebrations.withdraw(kid, Celebration.Type.MISSION_APPROVED, e.getRefId());
+            case STREAK_BONUS -> celebrations.withdraw(kid, Celebration.Type.STREAK, e.getId());
+            default -> celebrations.withdraw(kid, Celebration.Type.BONUS, e.getId());
         }
     }
 }
