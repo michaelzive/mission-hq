@@ -30,6 +30,13 @@ import { PushService } from './core/push.service';
     nav a.on { background: #1d1d1d; color: #fff; }
     .bell { color: #1d7a45; font-weight: 800; }
     .link { background: none; border: 0; color: #666; font: inherit; cursor: pointer; }
+    /* Phones: the tabs get a row of their own, so all four fit without scrolling. */
+    @media (max-width: 720px) {
+      header { flex-wrap: wrap; gap: 8px 14px; padding: 10px 12px; }
+      .brand { flex: 1; }
+      nav { order: 1; flex: 1 0 100%; gap: 4px; }
+      nav a { flex: 1 1 auto; text-align: center; padding: 8px 4px; font-size: 15px; }
+    }
     main { padding: 16px; max-width: 760px; margin: 0 auto; }
   `,
 })
