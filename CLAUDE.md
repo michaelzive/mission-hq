@@ -35,7 +35,7 @@ The service worker (PWA install, offline cache) only activates on a production b
 ## Architecture
 
 ### Backend: package-by-feature under `com.family.missionhq`
-`household`, `kid`, `mission`, `ledger`, `rank`, `celebration`, `reward`, `cosmetic`, `push`, `squad`, `storage`, `security`, `api`, `common`.
+`household`, `kid`, `mission`, `ledger`, `rank`, `celebration`, `reward`, `cosmetic`, `push`, `squad`, `calendar`, `storage`, `security`, `api`, `common`.
 
 Load-bearing invariants, not obvious from any single file:
 - **`ledger/` is the only writer of points.** `LedgerService` appends `PointEntry` rows; every other module that affects a balance (mission approval, redemptions, bonuses) goes through it rather than mutating balances itself.

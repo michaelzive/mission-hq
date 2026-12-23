@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { ApprovalQueue, AuthMe, Award, Behaviour, BehaviourInput, CreatedInvite, Household, HouseholdSettings, InvitePreview, MissionCard, ParentInviteView, ParentMember, KidInput, KidSummary, OpenRedemption, RewardAdmin, RewardAdminInput } from './models';
+import { ApprovalQueue, AuthMe, Award, Behaviour, BehaviourInput, CalendarLink, CreatedInvite, Household, HouseholdSettings, InvitePreview, MissionCard, ParentInviteView, ParentMember, KidInput, KidSummary, OpenRedemption, RewardAdmin, RewardAdminInput } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ParentApi {
@@ -48,5 +48,8 @@ export class ParentApi {
   logMission(kidId: number, behaviourId: number, date?: string) {
     return firstValueFrom(this.http.post<MissionCard>(`/kids/${kidId}/missions/${behaviourId}/log`, { date: date ?? null }));
   }
+  calendarLink(kidId: number) { return firstValueFrom(this.http.get<CalendarLink>(`/kids/${kidId}/calendar-link`)); }
+  createCalendarLink(kidId: number) { return firstValueFrom(this.http.post<CalendarLink>(`/kids/${kidId}/calendar-link`, {})); }
+  removeCalendarLink(kidId: number) { return firstValueFrom(this.http.delete<void>(`/kids/${kidId}/calendar-link`)); }
   pairingCode(kidId: number) { return firstValueFrom(this.http.post<{ pairingCode: string }>(`/kids/${kidId}/pairing-code`, {})); }
 }
