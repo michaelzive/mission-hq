@@ -50,6 +50,8 @@ export class LockerComponent implements OnInit {
   /** Why this tablet is showing the classic avatar instead of the chosen character. */
   readonly fallback = signal<Avatar3dFailure | null>(readTooSlow() ? 'too-slow' : null);
   readonly regions = signal<Region[]>([]);
+  private savingLook = false;
+  private unsavedLook: AvatarLook | null = null;
   readonly title = computed(() => this.items().find(i => i.slot === 'title' && i.equipped)?.name ?? null);
   readonly ownedCount = computed(() => this.items().filter(i => i.state === 'OWNED' && !(i.price === 0 && i.unlockRankOrdinal === 0)).length);
 
@@ -64,7 +66,7 @@ export class LockerComponent implements OnInit {
 
   async pickColour(i: number) {
     this.sound.tap();
-    try { const a = await this.api.setColour(i); this.state.me.update(m => m ? { ...m, avatar: a } : m); } catch { /* ignore */ }
+    try { const a = await this.api.setColour(i); this.state.me.update(m => m ? { ...m, avatar: { ...a, look: m.avatar.look } } : m); } catch { /* ignore */ }
   }
 
   /** A new pick tries 3D again, in case the last failure was a one-off. */
@@ -87,11 +89,25 @@ export class LockerComponent implements OnInit {
     this.fallback.set(why);
   }
 
-  /** Shown at once and saved behind it, so trying colours feels instant; a failed save goes back to what HQ has. */
+  /**
+   * Shown at once and saved behind it, so trying colours feels instant. One save runs at a time and only the latest
+   * waiting pick follows it, so a slow older save can't overwrite a newer one. A failed save goes back to what HQ has.
+   */
   private async saveLook(look: AvatarLook) {
     this.state.me.update(m => m ? { ...m, avatar: { ...m.avatar, look: look.character ? look : null } } : m);
-    try { await this.api.setLook(look); }
-    catch {
+    this.unsavedLook = look;
+    if (this.savingLook) return;
+    this.savingLook = true;
+    try {
+      while (this.unsavedLook) {
+        const next = this.unsavedLook;
+        this.unsavedLook = null;
+        try { await this.api.setLook(next); }
+        catch (e) { if (!this.unsavedLook) throw e; } // a newer pick is waiting: that one counts
+      }
+      this.savingLook = false;
+    } catch {
+      this.savingLook = false; // before the refresh, so a pick made meanwhile is still saved
       this.error.set('Could not save your look.');
       setTimeout(() => this.error.set(null), 2000);
       await this.state.refresh().catch(() => { /* offline: the next screen reloads it */ });
@@ -102,7 +118,7 @@ export class LockerComponent implements OnInit {
     if (item.state !== 'OWNED') { this.sound.tap(); return; }
     try {
       const a = await this.api.equipCosmetic(item.id);
-      this.state.me.update(m => m ? { ...m, avatar: a } : m);
+      this.state.me.update(m => m ? { ...m, avatar: { ...a, look: m.avatar.look } } : m);
       this.items.set(await this.api.cosmetics());
       this.sound.tap();
       const el = this.host.nativeElement.querySelector('.preview');
