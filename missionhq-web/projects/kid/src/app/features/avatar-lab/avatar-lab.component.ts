@@ -3,12 +3,10 @@ import { Router } from '@angular/router';
 import { ThemeService } from '../../core/theme.service';
 import { ACCESSORIES, Accessory } from '../../shared/avatar3d/accessories';
 import { AvatarStage, Capabilities, StageStats, Tier } from '../../shared/avatar3d/avatar-stage';
-import { CHARACTERS, CharacterManifest, Emote, Region, SocketName } from '../../shared/avatar3d/character-manifest';
+import { CHARACTERS, CharacterManifest, EMOTE_LABELS, Emote, REGION_LABELS, Region, SocketName } from '../../shared/avatar3d/character-manifest';
+import { clearTier, readTier, writeTier } from '../../shared/avatar3d/device-settings';
 
 type TierMode = 'auto' | Tier;
-const TIER_KEY = 'mhq.avatar.tier';
-const EMOTE_LABELS: Record<Emote, string> = { wave: 'Wave', cheer: 'Cheer', dance: 'Dance', celebrate: 'Celebrate' };
-const REGION_LABELS: Record<Region, string> = { main: 'Main colour', trim: 'Trim colour', accent: 'Accent colour' };
 
 /**
  * Spike page for the 3D avatar: one character on a live stage, moves, colour regions, socket gear, quality tiers and
@@ -126,10 +124,3 @@ export class AvatarLabComponent {
 
   private revoke(url: string | null) { if (url) URL.revokeObjectURL(url); }
 }
-
-// Per-device setting, so storage being unavailable just means re-measuring next time.
-function readTier(): Tier | null {
-  try { const v = localStorage.getItem(TIER_KEY); return v === 'high' || v === 'low' ? v : null; } catch { return null; }
-}
-function writeTier(t: Tier) { try { localStorage.setItem(TIER_KEY, t); } catch { /* not persisted */ } }
-function clearTier() { try { localStorage.removeItem(TIER_KEY); } catch { /* nothing to clear */ } }

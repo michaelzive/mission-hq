@@ -64,4 +64,11 @@ export const STAND_IN: CharacterManifest = {
   },
 };
 
-export const CHARACTERS: CharacterManifest[] = [SPACE_EXPLORER, STAND_IN];
+/** What kids can pick in the locker. Add a character here once its files are in public/avatars/3d. */
+export const PLAYABLE: CharacterManifest[] = [SPACE_EXPLORER];
+
+/** Everything the avatar lab can show. */
+export const CHARACTERS: CharacterManifest[] = [...PLAYABLE, STAND_IN];
+
+export const EMOTE_LABELS: Record<Emote, string> = { wave: 'Wave', cheer: 'Cheer', dance: 'Dance', celebrate: 'Celebrate' };
+export const REGION_LABELS: Record<Region, string> = { main: 'Main colour', trim: 'Trim colour', accent: 'Accent colour' };

@@ -123,6 +123,9 @@ public class KidController {
     @PutMapping("/avatar/colour")
     public CosmeticService.AvatarView colour(@RequestBody ColourRequest body) { return cosmetics.setColour(current.get(), body.colour()); }
 
+    @PutMapping("/avatar/look")
+    public CosmeticService.AvatarView look(@RequestBody CosmeticService.Look body) { return cosmetics.setLook(current.get(), body); }
+
     @GetMapping("/cosmetics")
     public List<CosmeticService.CatalogueItem> cosmetics() { return cosmetics.catalogue(current.get()); }
 

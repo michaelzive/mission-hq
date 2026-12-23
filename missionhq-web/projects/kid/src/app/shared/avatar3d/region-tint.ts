@@ -54,10 +54,11 @@ export class RegionTint {
     return tint;
   }
 
-  set(region: Region, colour: string) {
+  /** null shows the original texture again. */
+  set(region: Region, colour: string | null) {
     const i = REGIONS.indexOf(region);
-    this.uniforms.regionColour.value[i].set(colour);
-    this.uniforms.regionOn.value.setComponent(i, 1);
+    if (colour) this.uniforms.regionColour.value[i].set(colour);
+    this.uniforms.regionOn.value.setComponent(i, colour ? 1 : 0);
   }
 
   dispose() { this.mask.dispose(); }

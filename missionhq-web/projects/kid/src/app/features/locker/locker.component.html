@@ -6,7 +6,19 @@
 
     <div class="layout">
       <div class="left">
-        <div class="preview"><kid-avatar [avatar]="avatar()" [size]="240" /></div>
+        @if (!fallback() && character(); as c) {
+          <div class="preview stage">
+            @defer (on immediate) {
+              <kid-avatar-3d [character]="c" [look]="look()!" [colours]="colours()" (ready)="regions.set($event.regions)" (failed)="on3dFailed($event)" />
+            } @placeholder { <span class="muted">Suiting up…</span> }
+            @error { <kid-avatar [avatar]="avatar()" [size]="240" /> }
+          </div>
+        } @else {
+          <div class="preview"><kid-avatar [avatar]="avatar()" [size]="240" /></div>
+          @if (character() && fallback(); as why) {
+            <div class="muted small note">{{ why === 'too-slow' ? "This tablet is too slow for 3D, so here's your classic look." : "Couldn't load your character. Tap it to try again." }}</div>
+          }
+        }
         <div class="callsign">{{ state.me()?.callsign }}</div>
         @if (title(); as tl) { <div class="title">"{{ tl }}"</div> }
         <div class="muted small">{{ ownedCount() }} items collected</div>
@@ -21,12 +33,33 @@
       </div>
 
       <div class="right">
-        <label>Colour</label>
+        <label>Character</label>
         <div class="row">
-          @for (c of colours(); track $index) {
-            <button class="swatch" [class.on]="avatar().colour === $index" [style.background]="c" (click)="pickColour($index)" [attr.aria-label]="'Colour ' + ($index + 1)"></button>
+          <button class="opt" [class.on]="!character()" (click)="pickCharacter(null)">Classic</button>
+          @for (c of characters; track c.id) {
+            <button class="opt" [class.on]="character() === c" (click)="pickCharacter(c.id)">{{ c.name }}</button>
           }
         </div>
+
+        @if (character() && !fallback()) {
+          @for (r of regions(); track r) {
+            <label>{{ regionLabels[r] }}</label>
+            <div class="row">
+              <button class="opt" [class.on]="look()![r] === null" (click)="paint(r, null)">Original</button>
+              @for (c of colours(); track $index) {
+                <button class="swatch" [class.on]="look()![r] === $index" [style.background]="c" (click)="paint(r, $index)" [attr.aria-label]="regionLabels[r] + ' ' + ($index + 1)"></button>
+              }
+            </div>
+          }
+          <p class="muted small">Gear below shows on your classic look for now.</p>
+        } @else {
+          <label>Colour</label>
+          <div class="row">
+            @for (c of colours(); track $index) {
+              <button class="swatch" [class.on]="avatar().colour === $index" [style.background]="c" (click)="pickColour($index)" [attr.aria-label]="'Colour ' + ($index + 1)"></button>
+            }
+          </div>
+        }
 
         @for (s of slots; track s.slot) {
           @if (forSlot(s.slot).length) {
