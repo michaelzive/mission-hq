@@ -5,7 +5,7 @@ import { Behaviour, BehaviourInput, BehaviourKind, KidSummary, ParentApi } from 
 
 const EVERYONE = 0;
 /** New missions default to no photo: the kid taps "done" and the points land straight away. Tick "photo" where you want proof. */
-const blank = (kidId: number): BehaviourInput => ({ kidId, title: '', points: 10, kind: 'DAILY', requiresPhoto: false, bonusDate: null, active: true });
+const blank = (kidId: number): BehaviourInput => ({ kidId, title: '', description: null, points: 10, kind: 'DAILY', requiresPhoto: false, bonusDate: null, active: true });
 const KIND_LABEL: Record<BehaviourKind, string> = { DAILY: 'Daily', WEEKLY: 'Weekly', BONUS: 'Bonus' };
 
 /**
@@ -54,6 +54,7 @@ const KIND_LABEL: Record<BehaviourKind, string> = { DAILY: 'Daily', WEEKLY: 'Wee
           <div class="top">
             <div class="who">
               <b>{{ m.title }}</b> <span class="pts">+{{ m.points }}</span>
+              @if (m.description) { <p class="desc">{{ m.description }}</p> }
               <div class="muted">
                 {{ m.kind === 'BONUS' ? 'Bonus on ' + m.bonusDate : kindLabel(m) }} · {{ m.requiresPhoto ? 'photo, you approve' : 'no photo, approved straight away' }}
                 @if (!m.active) { · <b>retired</b> }
@@ -79,6 +80,7 @@ const KIND_LABEL: Record<BehaviourKind, string> = { DAILY: 'Daily', WEEKLY: 'Wee
         <label class="muted">Points</label>
         <input class="pts-in" type="number" min="1" [ngModel]="model().points" (ngModelChange)="set({ points: +$event })" />
       </div>
+      <textarea rows="2" maxlength="500" placeholder="Description (optional), e.g. Floor clear, bed made, clothes in the cupboard" aria-label="Description" [ngModel]="model().description" (ngModelChange)="set({ description: $event })"></textarea>
       <div class="row">
         <select [ngModel]="model().kind" (ngModelChange)="set({ kind: $event })">
           <option value="DAILY">Daily</option>
@@ -104,6 +106,7 @@ const KIND_LABEL: Record<BehaviourKind, string> = { DAILY: 'Daily', WEEKLY: 'Wee
     .pts { font-weight: 800; color: #1d7a45; margin-left: 4px; }
     .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .title { flex: 1; min-width: 200px; }
+    .desc { font-size: 14px; white-space: pre-line; margin: 2px 0 4px; overflow-wrap: anywhere; }
     .pts-in { width: 80px; }
     .check { display: flex; align-items: center; gap: 6px; font-size: 14px; }
     .check input { width: auto; }
@@ -168,6 +171,6 @@ export class MissionsComponent implements OnInit {
   }
 
   /** Form state uses 0 for "everyone"; the API wants null. */
-  private clean(b: BehaviourInput): BehaviourInput { return { ...b, kidId: b.kidId || null, title: b.title.trim(), bonusDate: b.kind === 'BONUS' ? b.bonusDate : null }; }
+  private clean(b: BehaviourInput): BehaviourInput { return { ...b, kidId: b.kidId || null, title: b.title.trim(), description: b.description?.trim() || null, bonusDate: b.kind === 'BONUS' ? b.bonusDate : null }; }
   private showToast(msg: string) { this.toast.set(msg); setTimeout(() => this.toast.set(null), 2500); }
 }

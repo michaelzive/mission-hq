@@ -19,7 +19,7 @@ export interface MeView {
  * requiresPhoto false: the kid's word is enough, and the report is approved on the spot.
  */
 export interface MissionCard {
-  behaviourId: number; title: string; points: number; bonus: boolean; weekly: boolean; requiresPhoto: boolean; status: MissionStatus; forMe: boolean;
+  behaviourId: number; title: string; description: string | null; points: number; bonus: boolean; weekly: boolean; requiresPhoto: boolean; status: MissionStatus; forMe: boolean;
   loggedByParent: boolean; pointsAwarded: number | null; note: string | null;
 }
 /** Yesterday's unreported missions while they can still be reported (until is local "HH:mm:ss"); date null once the window closes. */
@@ -57,7 +57,7 @@ export interface KidInput { callsign: string; themeCode: ThemeCode; }
 export const THEME_CODES: ThemeCode[] = ['AIRSOFT', 'HERO'];
 export type BehaviourKind = 'DAILY' | 'WEEKLY' | 'BONUS';
 /** kidId/callsign are null for a mission every kid sees. */
-export interface Behaviour { id: number; kidId: number | null; callsign: string | null; title: string; points: number; kind: BehaviourKind; requiresPhoto: boolean; bonusDate: string | null; active: boolean; }
+export interface Behaviour { id: number; kidId: number | null; callsign: string | null; title: string; description: string | null; points: number; kind: BehaviourKind; requiresPhoto: boolean; bonusDate: string | null; active: boolean; }
 /** kidId null = every kid in the household. */
 export type BehaviourInput = Omit<Behaviour, 'id' | 'callsign'>;
 export const REWARD_CATEGORIES: RewardCategory[] = ['GEAR', 'GAME_TIME', 'OUTING', 'TREAT', 'OTHER'];

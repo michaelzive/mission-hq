@@ -15,6 +15,8 @@ public class Behaviour {
     /** Null = every kid in the household; otherwise only this kid sees and can submit it. */
     private Long kidId;
     private String title;
+    /** Optional detail for the kid: what counts as done. */
+    private String description;
     private int points;
     @Enumerated(EnumType.STRING) private Kind kind = Kind.DAILY;
     private boolean requiresPhoto = true;

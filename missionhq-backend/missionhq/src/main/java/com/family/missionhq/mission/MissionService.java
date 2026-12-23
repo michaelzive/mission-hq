@@ -41,7 +41,7 @@ public class MissionService {
      * it stays done until Monday. {@code loggedByParent}/{@code pointsAwarded} explain an APPROVED card that paid less.
      * {@code note}: why a REJECTED one was turned down, if the parent said.
      */
-    public record MissionCard(Long behaviourId, String title, int points, boolean bonus, boolean weekly, boolean requiresPhoto,
+    public record MissionCard(Long behaviourId, String title, String description, int points, boolean bonus, boolean weekly, boolean requiresPhoto,
                               String status, boolean forMe, boolean loggedByParent, Integer pointsAwarded, String note) {}
 
     @Transactional(readOnly = true)
@@ -52,7 +52,7 @@ public class MissionService {
                 .map(b -> {
                     var c = standing(week.stream().filter(x -> x.getBehaviourId().equals(b.getId()) && inPeriod(b, date, x.getMissionDate())).toList(), date);
                     var status = c.map(x -> x.getStatus() == MissionCompletion.Status.SENT_BACK ? "TODO" : x.getStatus().name()).orElse("TODO");
-                    return new MissionCard(b.getId(), b.getTitle(), b.getPoints(), b.getKind() == Behaviour.Kind.BONUS, b.getKind() == Behaviour.Kind.WEEKLY,
+                    return new MissionCard(b.getId(), b.getTitle(), b.getDescription(), b.getPoints(), b.getKind() == Behaviour.Kind.BONUS, b.getKind() == Behaviour.Kind.WEEKLY,
                             b.isRequiresPhoto(), status, b.getKidId() != null, c.map(MissionCompletion::isLoggedByParent).orElse(false),
                             c.map(MissionCompletion::getPointsAwarded).orElse(null),
                             c.filter(x -> x.getStatus() == MissionCompletion.Status.REJECTED).map(MissionCompletion::getNote).orElse(null));

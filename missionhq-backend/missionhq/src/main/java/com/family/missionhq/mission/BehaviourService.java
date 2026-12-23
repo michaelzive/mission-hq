@@ -15,7 +15,7 @@ import java.util.List;
 public class BehaviourService {
     private final BehaviourRepository behaviours;
 
-    public record Input(String title, int points, Behaviour.Kind kind, boolean requiresPhoto, LocalDate bonusDate, boolean active) {}
+    public record Input(String title, String description, int points, Behaviour.Kind kind, boolean requiresPhoto, LocalDate bonusDate, boolean active) {}
 
     @Transactional(readOnly = true)
     public List<Behaviour> forHousehold(Parent parent) {
@@ -44,11 +44,14 @@ public class BehaviourService {
         if (kid != null && !kid.getHouseholdId().equals(parent.getHouseholdId())) throw DomainException.notFound("kid");
         var title = in.title() == null ? "" : in.title().trim();
         if (title.isEmpty() || title.length() > 80) throw DomainException.badRequest("title must be 1-80 characters");
+        var description = in.description() == null || in.description().isBlank() ? null : in.description().trim();
+        if (description != null && description.length() > 500) throw DomainException.badRequest("description must be at most 500 characters");
         if (in.points() <= 0) throw DomainException.badRequest("points must be positive");
         if (in.kind() == null) throw DomainException.badRequest("kind is required");
         if (in.kind() == Behaviour.Kind.BONUS && in.bonusDate() == null) throw DomainException.badRequest("a bonus mission needs a date");
         b.setKidId(kid == null ? null : kid.getId());
         b.setTitle(title);
+        b.setDescription(description);
         b.setPoints(in.points());
         b.setKind(in.kind());
         b.setRequiresPhoto(in.requiresPhoto());
