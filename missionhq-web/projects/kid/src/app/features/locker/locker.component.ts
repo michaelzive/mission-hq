@@ -8,7 +8,7 @@ import { AvatarComponent } from '../../shared/avatar.component';
 // Two imports on purpose: the component may only be referenced from @defer, or three.js lands in the locker's own chunk.
 import { Avatar3dComponent } from '../../shared/avatar3d/avatar-3d.component';
 import type { Avatar3dFailure } from '../../shared/avatar3d/avatar-3d.component';
-import { PLAYABLE, REGION_LABELS, Region } from '../../shared/avatar3d/character-manifest';
+import { PLAYABLE, REGIONS, REGION_LABELS, Region, playable } from '../../shared/avatar3d/character-manifest';
 import { readTooSlow, writeTooSlow } from '../../shared/avatar3d/device-settings';
 import { RailComponent } from '../../shared/rail.component';
 
@@ -45,11 +45,12 @@ export class LockerComponent implements OnInit {
   readonly characters = PLAYABLE;
   readonly regionLabels = REGION_LABELS;
   readonly look = computed(() => this.avatar().look ?? null);
-  /** null for the classic avatar, or for a character this version of the app doesn't have yet. */
-  readonly character = computed(() => PLAYABLE.find(c => c.id === this.look()?.character) ?? null);
-  /** Why this tablet is showing the classic avatar instead of the chosen character. */
+  readonly character = computed(() => playable(this.look()?.character));
+  /** The classic avatar on its own, for its picker card. */
+  readonly classic = computed(() => ({ ...this.avatar(), look: null }));
+  /** Why this tablet is showing a still of the character instead of the live one. */
   readonly fallback = signal<Avatar3dFailure | null>(readTooSlow() ? 'too-slow' : null);
-  readonly regions = signal<Region[]>([]);
+  readonly regions = signal<Region[]>(REGIONS);
   private savingLook = false;
   private unsavedLook: AvatarLook | null = null;
   readonly title = computed(() => this.items().find(i => i.slot === 'title' && i.equipped)?.name ?? null);

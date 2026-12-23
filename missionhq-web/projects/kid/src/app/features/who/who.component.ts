@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AvatarView, KidApi } from 'shared';
+import { AvatarView, KidApi, ThemeCode } from 'shared';
 import { KidStateService } from '../../core/kid-state.service';
 import { Session, SessionService } from '../../core/session.service';
 import { SoundService } from '../../core/sound.service';
@@ -8,7 +8,7 @@ import { ThemeService } from '../../core/theme.service';
 import { AvatarComponent } from '../../shared/avatar.component';
 import { PinPadComponent } from '../../shared/pin-pad.component';
 
-interface Tile { kid: Session; avatar: AvatarView | null; open: number | null; }
+interface Tile { kid: Session; avatar: AvatarView | null; themeCode: ThemeCode; open: number | null; }
 
 /**
  * The shared tablet's front door, and the after-dinner debrief: every kid paired here, with how many of today's
@@ -23,7 +23,7 @@ interface Tile { kid: Session; avatar: AvatarView | null; open: number | null; }
       <div class="tiles">
         @for (t of tiles(); track t.kid.kidId) {
           <button class="tile" (click)="pick(t.kid)">
-            <div class="av"><kid-avatar [avatar]="t.avatar" [size]="120" /></div>
+            <div class="av"><kid-avatar [avatar]="t.avatar" [themeCode]="t.themeCode" [size]="120" /></div>
             <b>{{ t.kid.callsign }}</b>
             @if (t.open === null) { <span class="muted">…</span> }
             @else if (t.open === 0) { <span class="done">All done ✓</span> }
@@ -72,11 +72,11 @@ export class WhoComponent implements OnInit {
     const kids = this.session.all();
     if (!kids.length) { await this.router.navigate(['/pair']); return; }
     if (!this.session.shared()) { this.session.activate(kids[0].kidId); await this.router.navigate(['/hq']); return; }
-    this.tiles.set(kids.map(kid => ({ kid, avatar: null, open: null })));
+    this.tiles.set(kids.map(kid => ({ kid, avatar: null, themeCode: kid.themeCode, open: null })));
     await Promise.all(kids.map(async kid => {
       try {
         const [me, missions] = await Promise.all([this.api.meAs(kid.deviceToken), this.api.missionsAs(kid.deviceToken)]);
-        this.patch(kid.kidId, { avatar: me.avatar, open: missions.filter(m => m.status === 'TODO').length });
+        this.patch(kid.kidId, { avatar: me.avatar, themeCode: me.themeCode, open: missions.filter(m => m.status === 'TODO').length });
       } catch { /* leave the tile as is; picking still works */ }
     }));
   }

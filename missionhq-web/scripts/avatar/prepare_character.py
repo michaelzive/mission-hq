@@ -1,7 +1,7 @@
 """
 Turns a rigged, animated Meshy .glb into a character the avatar stage can use (see
 projects/kid/src/app/shared/avatar3d/ASSETS.md): renames the moves, adds the gear sockets, shrinks the textures,
-makes the colour-region mask and exports. Runs headless in a fresh Blender, so it never touches an open scene:
+makes the colour-region mask, exports, and renders the still portrait the other kid screens use. Runs headless in a fresh Blender, so it never touches an open scene:
 
   blender --background --factory-startup --python scripts/avatar/prepare_character.py -- \
       --src ~/Downloads/Meshy_AI_knight.glb --id knight
@@ -31,6 +31,7 @@ CLIP_GUESSES = {
 REGIONS = ("main", "trim", "accent")
 MAX_TEXTURE = 1024
 MASK_SIZE = 1024  # as sharp as the texture: Meshy packs suit and hair islands edge to edge, so a smaller mask mixes them
+PORTRAIT_SIZE = 320
 MASK_LEVELS = 4  # 5 grey steps: soft edges, but a PNG that compresses well
 # Colour distance (CIELAB, lightness down-weighted so shading stays inside a region): full member below, out above.
 REGION_NEAR, REGION_FAR, LIGHTNESS_WEIGHT = 10.0, 18.0, 0.35
@@ -65,7 +66,9 @@ def main():
     export(arm, glb)
     os.makedirs(args.blend_dir, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(args.blend_dir, f"{args.id}.blend"))
-    report(args, glb, meshes, clips, sockets, mask)
+    # Last, because it swaps materials and adds lights that belong in neither file.
+    portrait = render_portrait(arm, meshes, mask, os.path.join(args.out, f"{args.id}-portrait"))
+    report(args, glb, meshes, clips, sockets, mask, portrait)
 
 
 def parse_args():
@@ -434,6 +437,80 @@ def pair(s):
     return k.strip(), v.strip()
 
 
+# ---- portrait ---------------------------------------------------------------------------------------------------
+
+def render_portrait(arm, meshes, mask, path):
+    """
+    Renders <path>.png, head and shoulders in the idle pose on a transparent background, and <path>-regions.png, the
+    same view of the colour mask, so the app can recolour the still without WebGL.
+    """
+    scene = bpy.context.scene
+    scene.frame_set(0)
+    bpy.context.view_layer.update()
+    top, centre, side = portrait_frame(arm, meshes)
+
+    cam = bpy.data.objects.new("portrait_camera", bpy.data.cameras.new("portrait_camera"))
+    scene.collection.objects.link(cam)
+    cam.data.type, cam.data.ortho_scale = "ORTHO", side
+    cam.location, cam.rotation_euler = (centre, -10, top - side / 2), (np.pi / 2, 0, 0)
+    scene.camera = cam
+    sun = bpy.data.objects.new("portrait_sun", bpy.data.lights.new("portrait_sun", "SUN"))
+    scene.collection.objects.link(sun)
+    sun.data.energy, sun.data.angle, sun.rotation_euler = 2.5, 0.3, (np.radians(50), 0, np.radians(30))
+    world = scene.world = bpy.data.worlds.new("portrait_world")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (1, 1, 1, 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.8
+
+    render = scene.render
+    render.engine, render.film_transparent = "CYCLES", True
+    render.resolution_x = render.resolution_y = PORTRAIT_SIZE
+    render.resolution_percentage = 100
+    render.image_settings.file_format, render.image_settings.color_mode = "PNG", "RGBA"
+    scene.cycles.device, scene.cycles.samples, scene.cycles.use_denoising = "CPU", 128, False
+    scene.view_settings.view_transform = "Standard"
+    render.filepath = path + ".png"
+    bpy.ops.render.render(write_still=True)
+
+    if mask:
+        # Emission shows the mask's own values: no light, no shadow, and "Raw" keeps them out of colour management.
+        flat = bpy.data.materials.new("region_mask")
+        flat.use_nodes = True
+        nodes, links = flat.node_tree.nodes, flat.node_tree.links
+        nodes.clear()
+        tex, emit, out = (nodes.new(t) for t in ("ShaderNodeTexImage", "ShaderNodeEmission", "ShaderNodeOutputMaterial"))
+        tex.image = bpy.data.images.load(mask["path"])
+        tex.image.colorspace_settings.name = "Non-Color"
+        links.new(tex.outputs["Color"], emit.inputs["Color"])
+        links.new(emit.outputs["Emission"], out.inputs["Surface"])
+        for o in meshes:
+            for slot in o.material_slots:
+                slot.material = flat
+        scene.view_settings.view_transform = "Raw"
+        scene.cycles.samples = 32
+        render.film_transparent = False                        # opaque, or the browser would scale the edges by alpha
+        world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0
+        render.image_settings.color_mode = "RGB"
+        render.filepath = path + "-regions.png"
+        bpy.ops.render.render(write_still=True)
+    return path
+
+
+def portrait_frame(arm, meshes):
+    """Top, horizontal centre and side of the square that holds the head (hat and all) down to the chest."""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    posed = np.concatenate([
+        [tuple(o.matrix_world @ v.co) for v in o.evaluated_get(depsgraph).data.vertices] for o in meshes])
+    _, head_w = vertices(meshes, arm)
+    head = posed[head_w > 0.5]
+    at = lambda suffix: arm.matrix_world @ bone(arm, suffix).head
+    chest = at("Spine2").z
+    top = head[:, 2].max()
+    margin = 0.06 * (top - chest)
+    side = max(top - chest + 2 * margin, np.ptp(head[:, 0]) * 1.15)
+    return top + margin, (head[:, 0].min() + head[:, 0].max()) / 2, side
+
+
 # ---- export -----------------------------------------------------------------------------------------------------
 
 def export(arm, path):
@@ -449,7 +526,7 @@ def export(arm, path):
         export_anim_slide_to_zero=True, export_extras=False, export_cameras=False, export_lights=False)
 
 
-def report(args, glb, meshes, clips, sockets, mask):
+def report(args, glb, meshes, clips, sockets, mask, portrait):
     tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in meshes)
     print("\n=== prepared", args.id, "===")
     print(f"file      {glb}  {os.path.getsize(glb) / 1024 / 1024:.2f} MB, {tris} triangles")
@@ -463,9 +540,12 @@ def report(args, glb, meshes, clips, sockets, mask):
         if mask["guesses"]:
             print("colours   most common:", ", ".join(f"{c} {s:.0%}" for c, s in mask["guesses"]))
         print(f"mask      {mask['path']}  {os.path.getsize(mask['path']) / 1024:.0f} KB")
+    print(f"portrait  {portrait}.png  {os.path.getsize(portrait + '.png') / 1024:.0f} KB")
     name = args.name or args.id.replace("-", " ").capitalize()
     const = args.id.upper().replace("-", "_")
     mask_part = f", regionMask: 'avatars/3d/{args.id}-regions.png'" if mask else ""
+    portrait_mask = f", regionMask: 'avatars/3d/{args.id}-portrait-regions.png'" if mask else ""
+    mask_part += f", portrait: {{ url: 'avatars/3d/{args.id}-portrait.png'{portrait_mask} }}"
     print(f"\nmanifest  export const {const}: CharacterManifest = {{ id: '{args.id}', name: '{name}', url: 'avatars/3d/{args.id}.glb'{mask_part} }};")
 
 

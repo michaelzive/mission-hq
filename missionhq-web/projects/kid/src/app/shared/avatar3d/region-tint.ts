@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { REGIONS, Region } from './character-manifest';
+import { MAX_SHADE, imageBytes, measureRegions } from './tint-math';
 
 /** Below this share of the mask's pixels, a channel is treated as absent, so the lab doesn't offer a colour that changes nothing. */
 const MIN_COVERAGE = 0.005;
-/** Caps how far a pixel can be brightened, so dark specks in a mostly light region don't flare. */
-const MAX_SHADE = '1.5';
 /** The texture and mask are sampled at this size to find each region's typical brightness. */
 const SAMPLE = 256;
 
@@ -48,7 +47,8 @@ export class RegionTint {
     });
     const first = materials.values().next().value;
     if (!first?.map) return null;
-    const { ref, coverage } = measure(first.map.image as CanvasImageSource, mask.image as CanvasImageSource);
+    const { ref, coverage } = measureRegions(
+      imageBytes(first.map.image as CanvasImageSource, SAMPLE).data, imageBytes(mask.image as CanvasImageSource, SAMPLE).data);
     const tint = new RegionTint(mask, ref, coverage);
     for (const m of materials) tint.hook(m);
     return tint;
@@ -76,7 +76,7 @@ uniform vec3 regionRef;`)
 #ifdef USE_MAP
   vec3 rw = texture2D(regionMask, vMapUv).rgb * regionOn;
   float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-  vec3 shade = min(vec3(lum) / max(regionRef, vec3(1e-3)), vec3(${MAX_SHADE}));
+  vec3 shade = min(vec3(lum) / max(regionRef, vec3(1e-3)), vec3(${MAX_SHADE.toFixed(2)}));
   // Weighted sum, not one mix after another: where two regions meet (half each) none of the original paint may show.
   float rwSum = rw.x + rw.y + rw.z;
   rw /= max(rwSum, 1.0);
@@ -87,34 +87,4 @@ uniform vec3 regionRef;`)
     material.customProgramCacheKey = () => 'region-tint';
     material.needsUpdate = true;
   }
-}
-
-/** Each region's mean linear brightness (what maps to exactly the kid's colour) and its share of the mask. */
-function measure(texture: CanvasImageSource, mask: CanvasImageSource) {
-  const tex = pixels(texture), msk = pixels(mask);
-  const sum = [0, 0, 0], weight = [0, 0, 0], covered = [0, 0, 0];
-  for (let p = 0; p < tex.length; p += 4) {
-    const lum = 0.2126 * linear(tex[p]) + 0.7152 * linear(tex[p + 1]) + 0.0722 * linear(tex[p + 2]);
-    for (let c = 0; c < 3; c++) {
-      const w = msk[p + c] / 255;
-      sum[c] += lum * w;
-      weight[c] += w;
-      if (w > 0.5) covered[c]++;
-    }
-  }
-  const n = tex.length / 4;
-  return { ref: sum.map((s, c) => (weight[c] ? s / weight[c] : 1)), coverage: covered.map(c => c / n) };
-}
-
-function pixels(image: CanvasImageSource): Uint8ClampedArray {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SAMPLE;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(image, 0, 0, SAMPLE, SAMPLE);
-  return ctx.getImageData(0, 0, SAMPLE, SAMPLE).data;
-}
-
-function linear(byte: number) {
-  const c = byte / 255;
-  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
