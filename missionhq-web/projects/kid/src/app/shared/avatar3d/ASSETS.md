@@ -19,6 +19,8 @@ chose: which Meshy clip became each move, where the sockets went, which colours 
 to paste into `character-manifest.ts`. Pin anything it guessed wrong and run it again:
 `--clip celebrate=Backflip`, `--region trim=#f2670f`, `--nudge head=up:0.02,scale:1.2`.
 The space explorer is `--id space-explorer --region trim=#f2670f`.
+The superhero is `--id superhero --edges 3 --keep '#1a2c51' '#e8a996'`: its painted edges are blurrier, so the regions reach
+further, and `--keep` holds the navy belt and skin out of them.
 
 ## Character file
 
