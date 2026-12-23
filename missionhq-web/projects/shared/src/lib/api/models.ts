@@ -50,6 +50,8 @@ export interface Household {
 }
 export type HouseholdSettings = Pick<Household, 'timezone' | 'reminderTime' | 'parentLogPercent'>;
 export interface KidSummary { id: number; callsign: string; themeCode: ThemeCode; balance: number; lifetimeEarned: number; streakDays: number; rankName: string; }
+/** Points a kid was given lately. undone: a parent took them back. */
+export interface Award { id: number; points: number; type: 'MISSION' | 'BONUS' | 'STREAK_BONUS'; reason: string | null; createdAt: string; undone: boolean; }
 export interface KidInput { callsign: string; themeCode: ThemeCode; }
 export const THEME_CODES: ThemeCode[] = ['AIRSOFT', 'HERO'];
 export type BehaviourKind = 'DAILY' | 'WEEKLY' | 'BONUS';

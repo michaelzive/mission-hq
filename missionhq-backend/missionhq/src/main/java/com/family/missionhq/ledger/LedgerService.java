@@ -43,8 +43,25 @@ public class LedgerService {
     /** Parent-only escape hatch. Hidden from kids. Reduces lifetime too, which may lower rank. */
     @Transactional
     public PointEntry correct(Kid kid, int delta, String reason, Long parentId) {
+        return correct(kid, delta, null, reason, parentId);
+    }
+
+    /**
+     * Takes back an award given by mistake: a CORRECTION that cancels it, at most once. The balance may go below zero
+     * if the kid already spent the points; it recovers as they earn.
+     */
+    @Transactional
+    public PointEntry reverse(Kid kid, PointEntry award, Long parentId) {
+        if (!award.getKidId().equals(kid.getId())) throw DomainException.notFound("points");
+        if (!PointEntry.AWARDS.contains(award.getType())) throw DomainException.badRequest("only awarded points can be undone");
+        if (entries.existsByReversesId(award.getId())) throw DomainException.conflict("already undone");
+        return correct(kid, -award.getPoints(), award.getId(), award.getReason(), parentId);
+    }
+
+    private PointEntry correct(Kid kid, int delta, Long reversesId, String reason, Long parentId) {
         if (delta == 0) throw DomainException.badRequest("delta cannot be zero");
         var e = write(kid.getId(), delta, PointEntry.Type.CORRECTION, null, reason, parentId);
+        e.setReversesId(reversesId);
         kid.setBalance(kid.getBalance() + delta);
         if (delta > 0) kid.setLifetimeEarned(kid.getLifetimeEarned() + delta);
         else kid.setLifetimeEarned(Math.max(0, kid.getLifetimeEarned() + delta));

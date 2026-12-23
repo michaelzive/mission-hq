@@ -50,7 +50,8 @@ public class RankService {
         int oldOrd = kid.getRankOrdinal();
         kid.setRankOrdinal(newOrd);
         kids.save(kid);
-        if (newOrd > oldOrd) {
+        if (newOrd < oldOrd) celebrations.withdrawRankUps(kid);
+        else {
             var name = ladder.get(newOrd).getName();
             for (int o = oldOrd + 1; o <= newOrd; o++) cosmetics.grantRankUnlocks(kid, o);
             celebrations.rankUp(kid, name);

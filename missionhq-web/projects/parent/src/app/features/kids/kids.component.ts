@@ -1,15 +1,16 @@
+import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { KidInput, KidSummary, ParentApi, THEME_CODES, ThemeCode } from 'shared';
+import { Award, KidInput, KidSummary, ParentApi, THEME_CODES, ThemeCode } from 'shared';
 import { ParentsComponent } from './parents.component';
 
 const REASONS = ['HQ impressed', 'Great effort', 'Helped without being asked', 'Kind to your brother'];
 const WORLD_LABEL: Record<ThemeCode, string> = { AIRSOFT: 'Airsoft', HERO: 'Hero' };
 
-/** Per-kid view: add and edit kids, rank and balance at a glance, surprise bonuses, and tablet pairing codes; the household's parents below. */
+/** Per-kid view: add and edit kids, rank and balance at a glance, surprise bonuses, undoing points given by mistake, and tablet pairing codes; the household's parents below. */
 @Component({
   selector: 'parent-kids',
-  imports: [FormsModule, ParentsComponent],
+  imports: [FormsModule, DatePipe, ParentsComponent],
   template: `
     <h1>Kids</h1>
     @if (error(); as e) { <p class="error">{{ e }}</p> }
@@ -52,8 +53,25 @@ const WORLD_LABEL: Record<ThemeCode, string> = { AIRSOFT: 'Airsoft', HERO: 'Hero
         </div>
         <div class="row">
           <button class="btn small ghost" (click)="pair(k)">New pairing code</button>
+          <button class="btn small ghost" [attr.aria-expanded]="awardsOf() === k.id" (click)="toggleAwards(k)">{{ awardsOf() === k.id ? 'Hide recent points' : 'Undo points' }}</button>
           @if (codes()[k.id]; as c) { <span class="code">{{ c }}</span><span class="muted">type this on {{ k.callsign }}'s tablet</span> }
         </div>
+        @if (awardsOf() === k.id) {
+          <div class="awards">
+            <p class="muted">Undoing a mission also takes back its extra bonus and returns {{ k.callsign }}'s report to Approvals. If you logged it yourself, it opens up again instead.</p>
+            @for (a of awards(); track a.id) {
+              <div class="award" [class.undone]="a.undone">
+                <span class="what"><span class="pts">+{{ a.points }}</span> {{ a.reason ?? 'Bonus' }} <span class="muted">{{ a.createdAt | date:'EEE d MMM, HH:mm' }}</span></span>
+                @if (a.undone) { <span class="muted">Undone</span> }
+                @else if (undoing() === a.id) {
+                  @if (k.balance < a.points) { <span class="muted">Already spent, so they'll owe points.</span> }
+                  <button class="btn small go" [disabled]="busy()" (click)="undo(k, a)">Take back {{ a.points }}</button>
+                  <button class="btn small ghost" (click)="undoing.set(null)">Keep</button>
+                } @else { <button class="link" (click)="undoing.set(a.id)">Undo</button> }
+              </div>
+            } @empty { <p class="muted">No points given yet.</p> }
+          </div>
+        }
       </article>
     }
     <parent-parents />
@@ -72,6 +90,11 @@ const WORLD_LABEL: Record<ThemeCode, string> = { AIRSOFT: 'Airsoft', HERO: 'Hero
     .link { background: none; border: 0; color: #666; font: 700 13px inherit; cursor: pointer; }
     .chip { border: 1px solid #ccc; background: #fff; font: 700 12px inherit; padding: 4px 10px; border-radius: 999px; cursor: pointer; &.on { background: #1d1d1d; color: #fff; border-color: #1d1d1d; } }
     .code { font: 800 26px monospace; letter-spacing: 4px; background: #f1efe8; padding: 4px 12px; border-radius: 8px; }
+    .award { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid #f0ede6;
+      .what { flex: 1; min-width: 180px; font-weight: 700; }
+      .pts { color: #1d7a45; font-weight: 800; }
+      &.undone .what { text-decoration: line-through; opacity: .55; } }
+    .awards p { margin-bottom: 8px; }
     .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #1d1d1d; color: #fff; padding: 10px 18px; border-radius: 999px; font-weight: 700; }
   `,
 })
@@ -88,6 +111,10 @@ export class KidsComponent implements OnInit {
   readonly points = signal<Record<number, number>>({});
   readonly reason = signal<Record<number, string>>({});
   readonly codes = signal<Record<number, string>>({});
+  /** Whose recent points are open, and which one is asking "are you sure?". */
+  readonly awardsOf = signal<number | null>(null);
+  readonly awards = signal<Award[]>([]);
+  readonly undoing = signal<number | null>(null);
   readonly error = signal<string | null>(null);
   readonly toast = signal<string | null>(null);
 
@@ -129,7 +156,26 @@ export class KidsComponent implements OnInit {
     try {
       await this.api.bonus(k.id, p, this.reason()[k.id] ?? REASONS[0]);
       this.setPoints(k.id, p); this.showToast(`+${p} sent to ${k.callsign}, plays when they next open HQ`); await this.refresh();
+      if (this.awardsOf() === k.id) this.awards.set(await this.api.awards(k.id));
     } catch { this.error.set('Bonus failed.'); }
+  }
+
+  async toggleAwards(k: KidSummary) {
+    this.undoing.set(null);
+    if (this.awardsOf() === k.id) { this.awardsOf.set(null); return; }
+    try { this.awards.set(await this.api.awards(k.id)); this.awardsOf.set(k.id); }
+    catch { this.error.set('Could not load their points.'); }
+  }
+
+  async undo(k: KidSummary, a: Award) {
+    if (this.busy()) return;
+    this.busy.set(true); this.error.set(null);
+    try {
+      await this.api.undoAward(k.id, a.id);
+      this.undoing.set(null); this.showToast(`Took back ${a.points} from ${k.callsign}`);
+      this.awards.set(await this.api.awards(k.id)); await this.refresh();
+    } catch { this.error.set('Could not undo that.'); }
+    finally { this.busy.set(false); }
   }
 
   async pair(k: KidSummary) {

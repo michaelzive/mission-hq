@@ -11,6 +11,7 @@ import com.family.missionhq.mission.BehaviourRepository;
 import com.family.missionhq.mission.MissionCompletion;
 import com.family.missionhq.mission.MissionCompletionRepository;
 import com.family.missionhq.mission.MissionService;
+import com.family.missionhq.mission.UndoService;
 import com.family.missionhq.reward.Reward;
 import com.family.missionhq.reward.RewardRepository;
 import com.family.missionhq.reward.RewardService;
@@ -38,6 +39,7 @@ public class ApprovalController {
     private final RewardRepository rewardRepo;
     private final KidRepository kids;
     private final LedgerService ledger;
+    private final UndoService undo;
     private final CelebrationService celebrations;
     private final HouseholdRepository households;
     private final DeviceService devices;
@@ -112,6 +114,13 @@ public class ApprovalController {
         celebrations.bonus(kid, body.points(), body.reason());
         events.publishEvent(PushRequested.kid(kid.getId(), "Surprise from HQ", "+" + body.points() + " · " + body.reason(), "/hq"));
     }
+
+    /** What this kid was awarded lately, so a parent can take back a mistake. */
+    @GetMapping("/kids/{id}/awards")
+    public List<UndoService.Award> awards(@PathVariable Long id) { return undo.recentAwards(current.kid(id)); }
+
+    @PostMapping("/kids/{kidId}/awards/{entryId}/undo")
+    public void undoAward(@PathVariable Long kidId, @PathVariable Long entryId) { undo.undo(current.get(), kidId, entryId); }
 
     public record Reprice(int price) {}
     @PutMapping("/kids/{kidId}/rewards/{rewardId}/price")

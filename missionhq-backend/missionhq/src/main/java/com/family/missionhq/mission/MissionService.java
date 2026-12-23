@@ -137,6 +137,22 @@ public class MissionService {
         events.publishEvent(PushRequested.kid(kid.getId(), "HQ wants another look", note != null && !note.isBlank() ? note : "Have another go at " + behaviours.findById(c.getBehaviourId()).map(Behaviour::getTitle).orElse("that mission"), "/hq"));
     }
 
+    /**
+     * The approval was undone. A report the kid made waits in the queue again, for a fresh decision; one a parent
+     * logged never was a report, so the mission just opens up again.
+     */
+    @Transactional
+    public void reopen(Kid kid, Long completionId) {
+        var c = completions.findById(completionId).filter(x -> x.getKidId().equals(kid.getId())).orElseThrow(() -> DomainException.notFound("completion"));
+        if (c.getStatus() != MissionCompletion.Status.APPROVED) return;
+        c.setStatus(c.isLoggedByParent() ? MissionCompletion.Status.SENT_BACK : MissionCompletion.Status.PENDING);
+        c.setLoggedByParent(false);
+        c.setReviewedAt(null);
+        c.setReviewedBy(null);
+        c.setPointsAwarded(null);
+        streaks.afterUndo(kid);
+    }
+
     /** Approve and pay out. reviewer null = approved automatically. Parent-logged missions leave the streak alone. */
     private void pay(MissionCompletion c, Kid kid, Behaviour b, Long reviewer, int points, int extraBonus) {
         c.setStatus(MissionCompletion.Status.APPROVED);

@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 @Service @RequiredArgsConstructor
 public class CelebrationService {
@@ -31,6 +32,26 @@ public class CelebrationService {
         var c = repo.findById(id).orElseThrow(() -> DomainException.notFound("celebration"));
         if (!c.getKidId().equals(kidId)) throw DomainException.forbidden("not yours");
         c.setPlayedAt(Instant.now());
+    }
+
+    /** Drops the newest matching celebration if the kid hasn't seen it yet, so HQ never celebrates points that were undone. */
+    @Transactional
+    public void withdraw(Kid kid, Celebration.Type type, Integer points, String payload) {
+        var waiting = unplayed(kid.getId()).stream()
+                .filter(c -> c.getType() == type && Objects.equals(c.getPoints(), points) && Objects.equals(c.getPayload(), payload)).toList();
+        if (!waiting.isEmpty()) waiting.getLast().setPlayedAt(Instant.now());
+    }
+
+    @Transactional
+    public void withdrawMission(Kid kid, Long completionId) {
+        unplayed(kid.getId()).stream().filter(c -> c.getType() == Celebration.Type.MISSION_APPROVED && completionId.equals(c.getRefId()))
+                .forEach(c -> c.setPlayedAt(Instant.now()));
+    }
+
+    /** The kid dropped back down the ladder: rank-ups they haven't seen yet no longer happened. */
+    @Transactional
+    public void withdrawRankUps(Kid kid) {
+        unplayed(kid.getId()).stream().filter(c -> c.getType() == Celebration.Type.RANK_UP).forEach(c -> c.setPlayedAt(Instant.now()));
     }
 
     private void add(Kid kid, Celebration.Type type, Integer points, Long refId, String payload) {

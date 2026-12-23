@@ -1,5 +1,6 @@
 package com.family.missionhq.mission;
 
+import com.family.missionhq.celebration.CelebrationService;
 import com.family.missionhq.common.DomainException;
 import com.family.missionhq.household.Household;
 import com.family.missionhq.household.HouseholdRepository;
@@ -8,6 +9,8 @@ import com.family.missionhq.household.ParentRepository;
 import com.family.missionhq.kid.Kid;
 import com.family.missionhq.kid.KidRepository;
 import com.family.missionhq.kid.KidService;
+import com.family.missionhq.ledger.LedgerService;
+import com.family.missionhq.ledger.PointEntry;
 import com.family.missionhq.push.PushRequested;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +36,7 @@ import java.time.ZoneId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Late reports, parent-logging, trusted (photo-less) missions, weekly missions, the rebuilt streak and the evening reminder. Requires Docker. */
+/** Late reports, parent-logging, trusted (photo-less) missions, weekly missions, the rebuilt streak, the evening reminder and undoing awards. Requires Docker. */
 @SpringBootTest @Testcontainers @ActiveProfiles("dev") @RecordApplicationEvents
 class EngagementIT {
     @Container @ServiceConnection
@@ -50,6 +53,9 @@ class EngagementIT {
     @Autowired MissionService missions;
     @Autowired BehaviourService behaviours;
     @Autowired StreakService streaks;
+    @Autowired UndoService undo;
+    @Autowired LedgerService ledger;
+    @Autowired CelebrationService celebrations;
     @Autowired MissionReminder reminder;
     @Autowired KidService kidService;
     @Autowired KidRepository kids;
@@ -181,6 +187,58 @@ class EngagementIT {
         assertThat(households.findById(hh.getId()).orElseThrow().getReminderTime()).isEqualTo(java.time.LocalTime.of(19, 0));
     }
 
+    @Test void undoingAMissionTakesBackItsPointsAndBonusAndPutsTheReportBackInTheQueue() {
+        var kid = newKid();
+        var chore = mission(kid, "Chore", 80, Behaviour.Kind.DAILY, true);
+        var c = missions.submit(kid, chore.getId(), WED, "photo");
+        missions.approve(c.getId(), dad, 25);                             // 105 lifetime: Private
+        assertThat(reload(kid).getRankOrdinal()).isEqualTo(1);
+
+        undo.undo(dad, kid.getId(), award(kid, PointEntry.Type.MISSION).id());
+        kid = reload(kid);
+        assertThat(kid.getBalance()).isZero();
+        assertThat(kid.getLifetimeEarned()).isZero();
+        assertThat(kid.getRankOrdinal()).isZero();
+        assertThat(kid.getStreakDays()).isZero();
+        assertThat(card(kid, chore, WED).status()).isEqualTo("PENDING");
+        assertThat(celebrations.unplayed(kid.getId())).isEmpty();
+        assertThat(undo.recentAwards(kid)).hasSize(2).allMatch(UndoService.Award::undone);
+
+        missions.approve(c.getId(), dad, 0);                              // decided again, paid once
+        ledger.reconcile(reload(kid));                                    // the cached totals agree with the ledger
+        assertThat(reload(kid).getBalance()).isEqualTo(80);
+        assertThat(reload(kid).getLifetimeEarned()).isEqualTo(80);
+    }
+
+    @Test void anAwardIsUndoneOnceAndOnlyByItsOwnHousehold() {
+        var kid = newKid();
+        ledger.award(kid, 30, PointEntry.Type.BONUS, null, "Oops", dad.getId());
+        ledger.spend(reload(kid), 20, null);
+        var oops = award(kid, PointEntry.Type.BONUS).id();
+        var hh = new Household(); hh.setName("Next door"); households.save(hh);
+        var stranger = new Parent(); stranger.setHouseholdId(hh.getId());
+        assertThatThrownBy(() -> undo.undo(stranger, kid.getId(), oops)).hasMessageContaining("not found");
+        assertThatThrownBy(() -> undo.undo(dad, newKid().getId(), oops)).hasMessageContaining("not found");
+
+        undo.undo(dad, kid.getId(), oops);
+        assertThat(reload(kid).getBalance()).isEqualTo(-20);              // already spent: owed, not forgiven
+        assertThatThrownBy(() -> undo.undo(dad, kid.getId(), oops)).hasMessageContaining("already undone");
+    }
+
+    @Test void undoingAParentLoggedMissionOpensItAgainForTheKid() {
+        var kid = newKid();
+        var dishes = mission(kid, "Dishes", 10, Behaviour.Kind.DAILY, false);
+        missions.logForKid(dad, kid, dishes.getId(), WED);
+        undo.undo(dad, kid.getId(), award(kid, PointEntry.Type.MISSION).id());
+        assertThat(card(kid, dishes, WED).status()).isEqualTo("TODO");
+        missions.submit(reload(kid), dishes.getId(), WED, null);          // their own report now pays in full and counts
+        assertThat(reload(kid).getBalance()).isEqualTo(10);
+        assertThat(reload(kid).getStreakDays()).isEqualTo(1);
+    }
+
+    private UndoService.Award award(Kid kid, PointEntry.Type type) {
+        return undo.recentAwards(kid).stream().filter(a -> a.type() == type && !a.undone()).findFirst().orElseThrow();
+    }
     private long remindersTo(Kid... targets) {
         var ids = java.util.Arrays.stream(targets).map(Kid::getId).toList();
         return events.stream(PushRequested.class).filter(e -> ids.contains(e.ownerId()) && e.title().contains("still open")).count();

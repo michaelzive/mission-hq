@@ -61,6 +61,15 @@ public class StreakService {
         kids.save(kid);
     }
 
+    /** Call after an approval is undone: refreshes the cached count without paying anything. */
+    @Transactional
+    public void afterUndo(Kid kid) {
+        var days = run(kid).days();
+        kid.setStreakDays(days.size());
+        kid.setStreakLastDate(days.isEmpty() ? null : days.getLast());
+        kids.save(kid);
+    }
+
     private Run run(Kid kid) {
         var today = clock.today(kid.getHouseholdId());
         var late = clock.lateDate(kid.getHouseholdId());
