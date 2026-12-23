@@ -165,8 +165,8 @@ class EngagementIT {
         p = parents.save(p);
         var busy = kidService.create(hh.getId(), "Busy", "HERO");
         var done = kidService.create(hh.getId(), "Done", "HERO");
-        behaviours.create(p, busy, new BehaviourService.Input("Feed the dog", 10, Behaviour.Kind.DAILY, true, null, true));
-        var tidy = behaviours.create(p, done, new BehaviourService.Input("Tidy up", 10, Behaviour.Kind.DAILY, false, null, true));
+        behaviours.create(p, busy, new BehaviourService.Input("Feed the dog", null, 10, Behaviour.Kind.DAILY, true, null, true));
+        var tidy = behaviours.create(p, done, new BehaviourService.Input("Tidy up", null, 10, Behaviour.Kind.DAILY, false, null, true));
         at(WED, 17, 0);
         missions.submit(done, tidy.getId(), WED, null);
 
@@ -265,6 +265,14 @@ class EngagementIT {
         assertThat(reload(kid).getBalance()).isEqualTo(30);
     }
 
+    @Test void aDescriptionReachesTheKidsCard() {
+        var kid = newKid();
+        var room = behaviours.create(dad, kid, new BehaviourService.Input("Tidy room", " Floor clear, bed made.\nClothes away. ", 10, Behaviour.Kind.DAILY, false, null, true));
+        assertThat(card(kid, room, WED).description()).isEqualTo("Floor clear, bed made.\nClothes away.");
+        assertThatThrownBy(() -> behaviours.create(dad, kid, new BehaviourService.Input("Long", "x".repeat(501), 10, Behaviour.Kind.DAILY, false, null, true)))
+                .hasMessageContaining("500 characters");
+    }
+
     private UndoService.Award award(Kid kid, PointEntry.Type type) {
         return undo.recentAwards(kid).stream().filter(a -> a.type() == type && !a.undone()).findFirst().orElseThrow();
     }
@@ -276,7 +284,7 @@ class EngagementIT {
     private Kid newKid() { return kidService.create(dad.getHouseholdId(), "K" + System.nanoTime() % 100000, "AIRSOFT"); }
     private Kid reload(Kid kid) { return kids.findById(kid.getId()).orElseThrow(); }
     private Behaviour mission(Kid kid, String title, int points, Behaviour.Kind kind, boolean photo) {
-        return behaviours.create(dad, kid, new BehaviourService.Input(title, points, kind, photo, null, true));
+        return behaviours.create(dad, kid, new BehaviourService.Input(title, null, points, kind, photo, null, true));
     }
     private MissionService.MissionCard card(Kid kid, Behaviour b, LocalDate date) {
         return missions.cardsFor(kid, date).stream().filter(c -> c.behaviourId().equals(b.getId())).findFirst().orElseThrow();

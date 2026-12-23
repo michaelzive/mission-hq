@@ -14,6 +14,7 @@ import { SoundService } from '../../core/sound.service';
       <div class="sheet" (click)="$event.stopPropagation()">
         <h2>{{ mission().title }}</h2>
         @if (date()) { <p class="late">Reporting for yesterday</p> }
+        @if (mission().description; as d) { <p class="desc">{{ d }}</p> }
         @if (mission().requiresPhoto) {
           <p class="muted">Take a photo of the finished work. HQ checks it and confirms your points.</p>
           <label class="camera" [class.shot]="preview()">
@@ -42,6 +43,7 @@ import { SoundService } from '../../core/sound.service';
     .camera.shot { border-style: solid; border-color: var(--good); }
     .camera img { width: 100%; height: 100%; object-fit: cover; }
     .end { justify-content: flex-end; }
+    .desc { white-space: pre-line; overflow-wrap: anywhere; max-height: 30vh; overflow-y: auto; }
     .late { font-weight: 800; color: var(--accent); }
     .error { color: #ff5e5b; font-weight: 800; }
   `,

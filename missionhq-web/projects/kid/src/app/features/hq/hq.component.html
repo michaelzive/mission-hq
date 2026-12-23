@@ -54,6 +54,7 @@
     <div class="p">+{{ c.points }}</div>
     @if (c.forMe) { <div class="tag">Just for you</div> }
     <div class="t">{{ c.bonus ? 'Daily bonus: ' : '' }}{{ c.title }}</div>
+    @if (c.description) { <div class="d">{{ c.description }}</div> }
     <div class="s">
       @switch (c.status) {
         @case ('TODO') { {{ todoHint(c) }} }
