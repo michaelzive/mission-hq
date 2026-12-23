@@ -32,7 +32,7 @@
               @if (affordable(r)) {
                 <button class="btn small" (click)="askRedeem(r)">Redeem</button>
               } @else {
-                <div class="bar"><div class="fill" [style.width.%]="(balance() / (r.price || 1)) * 100"></div></div>
+                <div class="bar"><div class="fill" [style.width.%]="balance() > 0 ? (balance() / (r.price || 1)) * 100 : 0"></div></div>
                 <button class="btn small ghost" disabled>Need {{ shortBy(r) }} more</button>
               }
             }

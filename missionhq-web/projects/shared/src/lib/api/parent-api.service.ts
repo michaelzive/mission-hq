@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { ApprovalQueue, AuthMe, Behaviour, BehaviourInput, CreatedInvite, Household, HouseholdSettings, InvitePreview, MissionCard, ParentInviteView, ParentMember, KidInput, KidSummary, OpenRedemption, RewardAdmin, RewardAdminInput } from './models';
+import { ApprovalQueue, AuthMe, Award, Behaviour, BehaviourInput, CreatedInvite, Household, HouseholdSettings, InvitePreview, MissionCard, ParentInviteView, ParentMember, KidInput, KidSummary, OpenRedemption, RewardAdmin, RewardAdminInput } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ParentApi {
@@ -38,6 +38,8 @@ export class ParentApi {
   approveReward(id: number, price: number, tier: number | null) { return firstValueFrom(this.http.post<unknown>(`/approvals/rewards/${id}/approve`, { price, tier })); }
   declineReward(id: number) { return firstValueFrom(this.http.post<void>(`/approvals/rewards/${id}/decline`, {})); }
   bonus(kidId: number, points: number, reason: string) { return firstValueFrom(this.http.post<void>(`/kids/${kidId}/bonus`, { points, reason })); }
+  awards(kidId: number) { return firstValueFrom(this.http.get<Award[]>(`/kids/${kidId}/awards`)); }
+  undoAward(kidId: number, awardId: number) { return firstValueFrom(this.http.post<void>(`/kids/${kidId}/awards/${awardId}/undo`, {})); }
   setRate(pointsPerCurrencyUnit: number) { return firstValueFrom(this.http.put<void>('/household/exchange-rate', { pointsPerCurrencyUnit })); }
   saveSettings(body: HouseholdSettings) { return firstValueFrom(this.http.put<Household>('/household/settings', body)); }
   /** A kid's missions as they see them that day (ISO date, default today), to log one a parent saw done. */
