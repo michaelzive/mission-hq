@@ -56,6 +56,31 @@ export const SUPERHERO: CharacterManifest = {
   portrait: { url: 'avatars/3d/superhero-portrait.png', regionMask: 'avatars/3d/superhero-portrait-regions.png' },
 };
 
+export const FIELD_SCOUT: CharacterManifest = {
+  id: 'field-scout', name: 'Field scout', url: 'avatars/3d/field-scout.glb', regionMask: 'avatars/3d/field-scout-regions.png',
+  portrait: { url: 'avatars/3d/field-scout-portrait.png', regionMask: 'avatars/3d/field-scout-portrait-regions.png' },
+};
+
+export const NINJA: CharacterManifest = {
+  id: 'ninja', name: 'Ninja', url: 'avatars/3d/ninja.glb', regionMask: 'avatars/3d/ninja-regions.png',
+  portrait: { url: 'avatars/3d/ninja-portrait.png', regionMask: 'avatars/3d/ninja-portrait-regions.png' },
+};
+
+export const ROBOT: CharacterManifest = {
+  id: 'robot', name: 'Robot', url: 'avatars/3d/robot.glb', regionMask: 'avatars/3d/robot-regions.png',
+  portrait: { url: 'avatars/3d/robot-portrait.png', regionMask: 'avatars/3d/robot-portrait-regions.png' },
+};
+
+export const WIZARD: CharacterManifest = {
+  id: 'wizard', name: 'Wizard', url: 'avatars/3d/wizard.glb', regionMask: 'avatars/3d/wizard-regions.png',
+  portrait: { url: 'avatars/3d/wizard-portrait.png', regionMask: 'avatars/3d/wizard-portrait-regions.png' },
+};
+
+export const PALADIN: CharacterManifest = {
+  id: 'paladin', name: 'Paladin', url: 'avatars/3d/paladin.glb', regionMask: 'avatars/3d/paladin-regions.png',
+  portrait: { url: 'avatars/3d/paladin-portrait.png', regionMask: 'avatars/3d/paladin-portrait-regions.png' },
+};
+
 /** three.js's RobotExpressive (Tomás Laulhé / Quaternius, CC0): a rigged, animated humanoid to build against until the first Meshy character exists. */
 export const STAND_IN: CharacterManifest = {
   id: 'stand-in-robot',
@@ -73,7 +98,7 @@ export const STAND_IN: CharacterManifest = {
 };
 
 /** What kids can pick in the locker. Add a character here once its files are in public/avatars/3d. */
-export const PLAYABLE: CharacterManifest[] = [SPACE_EXPLORER, SUPERHERO];
+export const PLAYABLE: CharacterManifest[] = [SPACE_EXPLORER, SUPERHERO, FIELD_SCOUT, NINJA, ROBOT, WIZARD, PALADIN];
 
 /** null for no character, or for one this version of the app doesn't have yet. */
 export function playable(id: string | null | undefined): CharacterManifest | null { return PLAYABLE.find(c => c.id === id) ?? null; }

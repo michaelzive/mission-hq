@@ -18,9 +18,20 @@ It writes `<id>.glb`, `<id>-regions.png` and the portrait pair (below) to `publi
 chose: which Meshy clip became each move, where the sockets went, which colours became regions, and a manifest line
 to paste into `character-manifest.ts`. Pin anything it guessed wrong and run it again:
 `--clip celebrate=Backflip`, `--region trim=#f2670f`, `--nudge head=up:0.02,scale:1.2`.
-The space explorer is `--id space-explorer --region trim=#f2670f`.
-The superhero is `--id superhero --edges 3 --keep '#1a2c51' '#e8a996'`: its painted edges are blurrier, so the regions reach
-further, and `--keep` holds the navy belt and skin out of them.
+The settings each character was made with, for re-running it (its `--id` is the file name):
+
+| Character | Settings |
+|---|---|
+| Space explorer | `--region trim=#f2670f` |
+| Superhero | `--edges 3 --keep '#1a2c51' '#e8a996'` |
+| Field scout | `--clip celebrate=happy_jump_m --region main=#3a472a trim=#a17e5e accent=#542e15 --keep '#b53611' '#efaf93' --edges 2` |
+| Ninja | `--clip celebrate=Backflip --region main=#171334 trim=#c21637 accent=#dbb997 --head-regions trim --keep '#e8a996' --edges 2` |
+| Robot | `--clip celebrate=happy_jump_m --region main=#0f9fa9 trim=#f9b30e accent=#1a1c25 --head-regions trim --edges 2` |
+| Wizard | `--clip celebrate=Charged_Spell_Cast dance=Magic_Genie --region main=#540982 trim=#ee9512 accent=#0c3840 --head-regions main trim --keep '#69422c' '#e8a996' --edges 2` |
+| Paladin | `--clip celebrate=Happy_jump_f --region main=#8a9197 trim=#d8860f accent=#103a70 --keep '#272d36' '#9c3427' --edges 1.5` |
+
+`--edges` helps when the painted edges are blurry, `--keep` protects skin and fixed details, and `--head-regions` lets a
+hat or headband recolour with the outfit.
 
 ## Character file
 
