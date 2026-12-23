@@ -1,7 +1,7 @@
 -- How reliably each kid reports missions, week by week, over the last 8 weeks.
 -- Paste into the Neon SQL editor (missionhq-prod) before a change and again a couple of weeks after it.
 --
---   reports            missions the kid reported that week (pending or approved; sent back and never redone doesn't count)
+--   reports            missions the kid reported that week (pending or approved; rejected, or sent back and never redone, doesn't count)
 --   days_with_report   how many of the 7 days had at least one report -- the number streaks depend on
 --   parent_logged      missions a parent logged instead (always 0 before V12)
 --

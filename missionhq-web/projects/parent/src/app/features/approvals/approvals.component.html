@@ -51,11 +51,18 @@
             <button class="chip" [class.on]="bonusFor(m) === b" (click)="setBonus(m, b)">{{ b === 0 ? 'none' : '+' + b }}</button>
           }
         </div>
-        <input class="note" placeholder="Note if sending back (optional)" [ngModel]="noteFor(m)" (ngModelChange)="setNote(m, $event)" />
+        <input class="note" maxlength="200" placeholder="Note for them if it's not approved (optional)" [ngModel]="noteFor(m)" (ngModelChange)="setNote(m, $event)" />
       </div>
       <div class="actions">
-        <button class="btn go" (click)="approveMission(m)">Approve</button>
-        <button class="btn ghost" (click)="sendBack(m)">Ask again</button>
+        @if (rejecting() === m.completionId) {
+          <span class="muted">No points, and they can't redo it for that day.</span>
+          <button class="btn danger" (click)="reject(m)">Yes, reject</button>
+          <button class="btn ghost" (click)="rejecting.set(null)">Cancel</button>
+        } @else {
+          <button class="btn go" (click)="approveMission(m)">Approve</button>
+          <button class="btn ghost" (click)="sendBack(m)">Ask again</button>
+          <button class="btn ghost" (click)="rejecting.set(m.completionId)">Reject</button>
+        }
       </div>
     </article>
   }
@@ -81,6 +88,7 @@
           <span class="what">{{ m.title }} <span class="pts">+{{ m.points }}</span></span>
           @switch (m.status) {
             @case ('TODO') { <button class="btn small go" (click)="logIt(m)">Log it · +{{ logPoints(m) }}</button> }
+            @case ('REJECTED') { <span class="muted">You rejected it</span> <button class="btn small ghost" (click)="logIt(m)">Log it anyway · +{{ logPoints(m) }}</button> }
             @case ('PENDING') { <span class="muted">They reported it: approve it above</span> }
             @case ('APPROVED') { <span class="muted">{{ m.loggedByParent ? 'Logged by you' : 'Done' }} ✓</span> }
           }

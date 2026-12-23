@@ -39,9 +39,10 @@ public class MissionService {
     /**
      * {@code forMe}: directed at this kid alone rather than everyone in the household. {@code weekly}: once a week, so
      * it stays done until Monday. {@code loggedByParent}/{@code pointsAwarded} explain an APPROVED card that paid less.
+     * {@code note}: why a REJECTED one was turned down, if the parent said.
      */
     public record MissionCard(Long behaviourId, String title, int points, boolean bonus, boolean weekly, boolean requiresPhoto,
-                              String status, boolean forMe, boolean loggedByParent, Integer pointsAwarded) {}
+                              String status, boolean forMe, boolean loggedByParent, Integer pointsAwarded, String note) {}
 
     @Transactional(readOnly = true)
     public List<MissionCard> cardsFor(Kid kid, LocalDate date) {
@@ -49,11 +50,12 @@ public class MissionService {
         return behaviours.findByHouseholdIdAndActiveTrue(kid.getHouseholdId()).stream()
                 .filter(b -> b.visibleOn(date) && b.isFor(kid.getId()))
                 .map(b -> {
-                    var c = standing(week.stream().filter(x -> x.getBehaviourId().equals(b.getId()) && inPeriod(b, date, x.getMissionDate())).toList());
+                    var c = standing(week.stream().filter(x -> x.getBehaviourId().equals(b.getId()) && inPeriod(b, date, x.getMissionDate())).toList(), date);
                     var status = c.map(x -> x.getStatus() == MissionCompletion.Status.SENT_BACK ? "TODO" : x.getStatus().name()).orElse("TODO");
                     return new MissionCard(b.getId(), b.getTitle(), b.getPoints(), b.getKind() == Behaviour.Kind.BONUS, b.getKind() == Behaviour.Kind.WEEKLY,
                             b.isRequiresPhoto(), status, b.getKidId() != null, c.map(MissionCompletion::isLoggedByParent).orElse(false),
-                            c.map(MissionCompletion::getPointsAwarded).orElse(null));
+                            c.map(MissionCompletion::getPointsAwarded).orElse(null),
+                            c.filter(x -> x.getStatus() == MissionCompletion.Status.REJECTED).map(MissionCompletion::getNote).orElse(null));
                 }).toList();
     }
 
@@ -75,7 +77,7 @@ public class MissionService {
         reportable(kid, date);
         var b = available(kid, behaviourId, date);
         if (b.isRequiresPhoto() && (photoKey == null || photoKey.isBlank())) throw DomainException.badRequest("photo required");
-        var c = openSlot(kid, b, date);
+        var c = openSlot(kid, b, date, false);
         c.setStatus(MissionCompletion.Status.PENDING);
         c.setNote(null);
         c.setPhotoKey(photoKey);
@@ -100,7 +102,7 @@ public class MissionService {
     /**
      * A parent saw it done. If the kid already reported it, that report is approved at full points; otherwise it is
      * logged at the household's parent-log rate and doesn't count toward the streak, so reporting it yourself pays more.
-     * Parents may log today or yesterday, with no late-window cutoff.
+     * Parents may log today or yesterday, with no late-window cutoff, and may log one they rejected.
      */
     @Transactional
     public MissionCompletion logForKid(Parent parent, Kid kid, Long behaviourId, LocalDate date) {
@@ -112,7 +114,7 @@ public class MissionService {
             pay(reported.get(), kid, b, parent.getId(), b.getPoints(), 0);
             return reported.get();
         }
-        var c = openSlot(kid, b, date);
+        var c = openSlot(kid, b, date, true);
         var hh = households.findById(kid.getHouseholdId()).orElseThrow();
         int points = hh.parentLogPoints(b.getPoints());
         c.setLoggedByParent(true);
@@ -126,16 +128,30 @@ public class MissionService {
 
     @Transactional
     public void sendBack(Long completionId, Parent parent, String note) {
+        var c = turnDown(completionId, parent, MissionCompletion.Status.SENT_BACK, note);
+        events.publishEvent(PushRequested.kid(c.getKidId(), "HQ wants another look", c.getNote() != null ? c.getNote() : "Have another go at " + title(c), "/hq"));
+    }
+
+    /** Final, unlike sendBack: no points, and the kid can't report this mission again for that day. */
+    @Transactional
+    public void reject(Long completionId, Parent parent, String note) {
+        var c = turnDown(completionId, parent, MissionCompletion.Status.REJECTED, note);
+        events.publishEvent(PushRequested.kid(c.getKidId(), "Mission not accepted", title(c) + (c.getNote() != null ? ": " + c.getNote() : ""), "/hq"));
+    }
+
+    private MissionCompletion turnDown(Long completionId, Parent parent, MissionCompletion.Status status, String note) {
+        if (note != null && note.length() > 200) throw DomainException.badRequest("note must be at most 200 characters");
         var c = pendingFor(parent, completionId);
-        c.setStatus(MissionCompletion.Status.SENT_BACK);
+        c.setStatus(status);
         c.setReviewedAt(Instant.now());
         c.setReviewedBy(parent.getId());
-        c.setNote(note);
+        c.setNote(note == null || note.isBlank() ? null : note.trim());
         if (c.getPhotoKey() != null) photos.delete(c.getPhotoKey());
         c.setPhotoKey(null);
-        var kid = kids.findById(c.getKidId()).orElseThrow();
-        events.publishEvent(PushRequested.kid(kid.getId(), "HQ wants another look", note != null && !note.isBlank() ? note : "Have another go at " + behaviours.findById(c.getBehaviourId()).map(Behaviour::getTitle).orElse("that mission"), "/hq"));
+        return c;
     }
+
+    private String title(MissionCompletion c) { return behaviours.findById(c.getBehaviourId()).map(Behaviour::getTitle).orElse("that mission"); }
 
     /**
      * The approval was undone. A report the kid made waits in the queue again, for a fresh decision; one a parent
@@ -176,10 +192,14 @@ public class MissionService {
 
     /**
      * The row to (re)use for a new report in this mission's period: a sent-back one is reused (moved to the new date),
-     * a pending or approved one means it's already done.
+     * a pending or approved one means it's already done. A rejected one is closed to the kid, but a parent may log over it.
      */
-    private MissionCompletion openSlot(Kid kid, Behaviour b, LocalDate date) {
-        var existing = standing(inPeriod(kid, b, date));
+    private MissionCompletion openSlot(Kid kid, Behaviour b, LocalDate date, boolean overRejection) {
+        var existing = standing(inPeriod(kid, b, date), date);
+        if (existing.isPresent() && existing.get().getStatus() == MissionCompletion.Status.REJECTED) {
+            if (!overRejection) throw DomainException.conflict("this one was turned down");
+            return existing.get();
+        }
         if (existing.isPresent() && existing.get().getStatus() != MissionCompletion.Status.SENT_BACK)
             throw DomainException.conflict(b.getKind() == Behaviour.Kind.WEEKLY ? "already done this week" : "already submitted today");
         var c = existing.orElseGet(MissionCompletion::new);
@@ -197,9 +217,13 @@ public class MissionService {
         return !missionDate.isBefore(b.periodStart(date)) && !missionDate.isAfter(b.periodEnd(date));
     }
 
-    /** The completion that decides a card: approved beats pending beats sent back. */
-    private static Optional<MissionCompletion> standing(List<MissionCompletion> inPeriod) {
-        return inPeriod.stream().min(Comparator.comparingInt(c -> switch (c.getStatus()) { case APPROVED -> 0; case PENDING -> 1; case SENT_BACK -> 2; }));
+    /**
+     * The completion that decides a card: approved beats pending beats rejected beats sent back. A rejection only closes
+     * its own day, so a weekly mission turned down on Tuesday can still be done on Wednesday.
+     */
+    private static Optional<MissionCompletion> standing(List<MissionCompletion> inPeriod, LocalDate date) {
+        return inPeriod.stream().filter(c -> c.getStatus() != MissionCompletion.Status.REJECTED || c.getMissionDate().equals(date))
+                .min(Comparator.comparingInt(c -> switch (c.getStatus()) { case APPROVED -> 0; case PENDING -> 1; case REJECTED -> 2; case SENT_BACK -> 3; }));
     }
 
     /** The mission as this kid may do it on that date: same household, live on that date, and for everyone or for them. */
