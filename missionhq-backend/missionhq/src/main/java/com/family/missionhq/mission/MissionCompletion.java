@@ -9,7 +9,8 @@ import java.time.LocalDate;
 
 @Entity @Getter @Setter
 public class MissionCompletion {
-    public enum Status { PENDING, APPROVED, SENT_BACK }
+    /** SENT_BACK: have another go. REJECTED: closed for that day, no points. */
+    public enum Status { PENDING, APPROVED, SENT_BACK, REJECTED }
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     private Long kidId;
     private Long behaviourId;

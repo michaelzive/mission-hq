@@ -236,6 +236,35 @@ class EngagementIT {
         assertThat(reload(kid).getStreakDays()).isEqualTo(1);
     }
 
+    @Test void aRejectedReportPaysNothingAndIsClosedForThatDay() {
+        var kid = newKid();
+        var chore = mission(kid, "Chore", 10, Behaviour.Kind.DAILY, true);
+        missions.reject(missions.submit(kid, chore.getId(), WED, "photo").getId(), dad, " Not done ");
+        var card = card(kid, chore, WED);
+        assertThat(card.status()).isEqualTo("REJECTED");
+        assertThat(card.note()).isEqualTo("Not done");
+        assertThat(reload(kid).getBalance()).isZero();
+        assertThatThrownBy(() -> missions.submit(kid, chore.getId(), WED, "photo")).hasMessageContaining("turned down");
+        at(WED.plusDays(1), 10, 0);
+        assertThat(card(kid, chore, WED.plusDays(1)).status()).isEqualTo("TODO");
+
+        missions.logForKid(dad, kid, chore.getId(), WED);                 // changed their mind
+        assertThat(card(kid, chore, WED).status()).isEqualTo("APPROVED");
+        assertThat(card(kid, chore, WED).note()).isNull();
+    }
+
+    @Test void rejectingAWeeklyMissionLeavesTheRestOfTheWeekOpen() {
+        var kid = newKid();
+        var room = mission(kid, "Tidy room", 30, Behaviour.Kind.WEEKLY, true);
+        at(TUE, 17, 0);
+        missions.reject(missions.submit(kid, room.getId(), TUE, "photo").getId(), dad, null);
+        assertThat(card(kid, room, TUE).status()).isEqualTo("REJECTED");
+        at(WED, 17, 0);
+        assertThat(card(kid, room, WED).status()).isEqualTo("TODO");
+        missions.approve(missions.submit(kid, room.getId(), WED, "photo").getId(), dad, 0);
+        assertThat(reload(kid).getBalance()).isEqualTo(30);
+    }
+
     private UndoService.Award award(Kid kid, PointEntry.Type type) {
         return undo.recentAwards(kid).stream().filter(a -> a.type() == type && !a.undone()).findFirst().orElseThrow();
     }

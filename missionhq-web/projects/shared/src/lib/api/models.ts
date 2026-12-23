@@ -1,6 +1,6 @@
 // Mirrors the Spring Boot DTOs. Regenerate from OpenAPI once springdoc is wired in.
 export type ThemeCode = 'AIRSOFT' | 'HERO';
-export type MissionStatus = 'TODO' | 'PENDING' | 'APPROVED';
+export type MissionStatus = 'TODO' | 'PENDING' | 'APPROVED' | 'REJECTED';
 export type CelebrationType =
   | 'MISSION_APPROVED' | 'BONUS' | 'STREAK' | 'RANK_UP' | 'REDEEMED' | 'SQUAD_MILESTONE' | 'SIBLING_RANK_UP' | 'HIGH_FIVE';
 
@@ -15,11 +15,12 @@ export interface MeView {
 /**
  * forMe: directed at this kid alone rather than everyone in the household. weekly: done once per Monday-Sunday week.
  * loggedByParent/pointsAwarded: an APPROVED card a parent logged, which paid less than reporting it yourself.
+ * note: why a REJECTED one was turned down, if the parent said.
  * requiresPhoto false: the kid's word is enough, and the report is approved on the spot.
  */
 export interface MissionCard {
   behaviourId: number; title: string; points: number; bonus: boolean; weekly: boolean; requiresPhoto: boolean; status: MissionStatus; forMe: boolean;
-  loggedByParent: boolean; pointsAwarded: number | null;
+  loggedByParent: boolean; pointsAwarded: number | null; note: string | null;
 }
 /** Yesterday's unreported missions while they can still be reported (until is local "HH:mm:ss"); date null once the window closes. */
 export interface LateMissions { date: string | null; until: string | null; missions: MissionCard[]; }

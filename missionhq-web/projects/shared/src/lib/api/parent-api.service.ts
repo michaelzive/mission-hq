@@ -35,6 +35,7 @@ export class ParentApi {
   queue() { return firstValueFrom(this.http.get<ApprovalQueue>('/approvals')); }
   approveMission(id: number, bonusPoints: number) { return firstValueFrom(this.http.post<void>(`/approvals/missions/${id}/approve`, { bonusPoints })); }
   sendBack(id: number, note: string) { return firstValueFrom(this.http.post<void>(`/approvals/missions/${id}/send-back`, { note })); }
+  rejectMission(id: number, note: string) { return firstValueFrom(this.http.post<void>(`/approvals/missions/${id}/reject`, { note })); }
   approveReward(id: number, price: number, tier: number | null) { return firstValueFrom(this.http.post<unknown>(`/approvals/rewards/${id}/approve`, { price, tier })); }
   declineReward(id: number) { return firstValueFrom(this.http.post<void>(`/approvals/rewards/${id}/decline`, {})); }
   bonus(kidId: number, points: number, reason: string) { return firstValueFrom(this.http.post<void>(`/kids/${kidId}/bonus`, { points, reason })); }

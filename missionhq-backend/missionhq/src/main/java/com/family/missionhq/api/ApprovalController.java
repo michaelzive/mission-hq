@@ -79,6 +79,12 @@ public class ApprovalController {
         missions.sendBack(id, current.get(), body != null ? body.note() : null);
     }
 
+    public record Reject(String note) {}
+    @PostMapping("/approvals/missions/{id}/reject")
+    public void reject(@PathVariable Long id, @RequestBody(required = false) Reject body) {
+        missions.reject(id, current.get(), body != null ? body.note() : null);
+    }
+
     /** A kid's missions as they see them on that day (default today), so a parent can log one they saw done. */
     @GetMapping("/kids/{kidId}/missions")
     public List<MissionService.MissionCard> kidMissions(@PathVariable Long kidId, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {

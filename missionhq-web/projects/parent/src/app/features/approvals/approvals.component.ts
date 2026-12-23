@@ -33,6 +33,8 @@ export class ApprovalsComponent implements OnInit {
   /** Per-item editable state, keyed by id. Kept outside the DTOs so a refresh does not wipe what the parent typed. */
   readonly bonus = signal<Record<number, number>>({});
   readonly note = signal<Record<number, string>>({});
+  /** The report asking "are you sure?" before it is rejected. */
+  readonly rejecting = signal<number | null>(null);
   readonly price = signal<Record<number, number>>({});
   readonly tier = signal<Record<number, number | null>>({});
   readonly rate = signal<number>(1);
@@ -76,6 +78,10 @@ export class ApprovalsComponent implements OnInit {
   }
   async sendBack(m: PendingMission) {
     await this.run(m.completionId, () => this.api.sendBack(m.completionId, this.noteFor(m) || 'Have another go'), `Sent back to ${m.callsign}`);
+  }
+  async reject(m: PendingMission) {
+    this.rejecting.set(null);
+    await this.run(m.completionId, () => this.api.rejectMission(m.completionId, this.noteFor(m)), `Rejected · no points for ${m.callsign}`);
   }
   async approveReward(r: PendingReward) {
     const price = this.priceFor(r); if (price <= 0) { this.error.set('Price must be positive.'); return; }

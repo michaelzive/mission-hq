@@ -49,7 +49,7 @@
 </div>
 
 <ng-template #card let-c let-date="date">
-  <div class="card" [class.bonus]="c.bonus" [class.pending]="c.status === 'PENDING'" [class.approved]="c.status === 'APPROVED'"
+  <div class="card" [class.bonus]="c.bonus" [class.pending]="c.status === 'PENDING'" [class.approved]="c.status === 'APPROVED'" [class.rejected]="c.status === 'REJECTED'"
        [attr.data-behaviour]="date ? null : c.behaviourId" [attr.data-late]="date ? c.behaviourId : null" (click)="open(c, date)">
     <div class="p">+{{ c.points }}</div>
     @if (c.forMe) { <div class="tag">Just for you</div> }
@@ -58,6 +58,7 @@
       @switch (c.status) {
         @case ('TODO') { {{ todoHint(c) }} }
         @case ('PENDING') { Awaiting HQ… }
+        @case ('REJECTED') { {{ t().hq }} didn't accept this one{{ c.note ? ': ' + c.note : '' }} }
         @case ('APPROVED') { {{ c.weekly ? 'Done this week' : t().hqConfirmed }} }
       }
     </div>
